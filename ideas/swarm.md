@@ -25,7 +25,7 @@ Para probar una parte sin empezar de cero, `SWARM_START` con el minuto (hasta 30
 eliges el ataque y después, una tras otra y con el reloj quieto, las tarjetas que
 tendrías a esa altura (~1 cada 16 s: ~18 desde el min 5, ~36 desde el 10); la vida, la
 velocidad y los eventos son los de ese minuto (la primera formación a los 5–15 s, el
-jefe a los 20–40 s). Desde el min 10 ya está todo al máximo: empieza en la recta final.
+jefe a los 20–40 s). Desde el min 10 la build queda completa.
 No cuenta para el récord y el registro lo anota (`desde_min=`). Al principio las
 tarjetas se elegían al azar, pero la build pesa demasiado («como es random afecta en
 algo»: desde el 10, sin vida ni cadencia, 47 s).
@@ -181,9 +181,13 @@ Proporción de tipos que aparecen:
   en un punto (se ve cuántos hay; con 128 son ~8.100 comparaciones por frame).
 - El que queda a más de ~170 px reaparece por delante: escapar corriendo no quita la
   presión.
-- **La cola del grupo reaparece delante:** con el cupo de 54 lleno en ¾ o más, de a 1,5
-  por segundo, los que quedan fuera de la vista y detrás de hacia donde vas reaparecen
-  por delante. Sin esto, el grupo que te sigue ocupaba todo el cupo y por delante no
+- **La cola del grupo reaparece delante:** con el cupo de 54 lleno en ¾ o más, los que
+  quedan fuera de la vista y detrás de hacia donde vas reaparecen por delante, a un
+  ritmo que es una recta desde el inicio: **0,12 por segundo por cada minuto** (0,36 en
+  el min 3, 1,2 en el 10, 1,8 en el 15; sin tope). Al principio era fijo (1,5 por
+  segundo desde que se llenaba el cupo, hacia el min 3–4) y se sentían más enemigos en
+  toda la partida («siento más enemigos en general»): no había más, pero los que antes
+  quedaban atrás salían al paso. Sin esto, el grupo que te sigue ocupaba todo el cupo y por delante no
   aparecía nadie: arrastrarlo alcanzaba para siempre («apretaba un poco más al inicio
   que cuando me mataron»). Con pocos enemigos no hace falta (ya aparecen por todos
   lados) y en esas partidas cambiaba la duración (órbita: 4:25 → 2:58).
@@ -230,30 +234,36 @@ cómo juegas y qué eliges.
 
 Qué sube:
 
-| Qué | Tope | Por qué |
-|---|---|---|
-| Enemigos por segundo | Los ~54 visibles (15 % de cobertura) | Más no deja ver por dónde escapar |
-| Velocidad de los enemigos | ~75 px/s | Límite para reaccionar a tiempo (básico y lento suben hasta 55 y 35) |
-| Vida de los enemigos | **Sin tope** | Es lo que hace que la partida termine |
-| Daño de los enemigos | Sube poco | Que un solo error no te mate |
-| Tipos de enemigo y formaciones | En ventanas al azar | Cambian cómo juegas, no solo cuánto |
+**Una curva continua por variable, solo según el minuto** (igual para todos), sin
+tramos ni topes. Al principio tu build crece más rápido que la dificultad (la parte de
+armarte); hacia el min 8–10 se cruzan y después la dificultad te pasa cada vez más
+rápido. El cierre sale solo, sin un momento en que «cambia el juego».
 
-Vida de los enemigos: **×1,27 por minuto desde el min 2**, sin saltos (antes era +25 %
-por minuto desde el min 4 y el doble cada 2 min desde el 8: daba una meseta cómoda y
-después una pared). Ajustado con la simulación.
+| Qué | Cómo sube | Min 4 | Min 10 | Min 15 |
+|---|---|---|---|---|
+| Enemigos por segundo | hasta el min 4; después el tope de ~54 visibles (15 % de cobertura) y la cola del grupo reaparece delante | | | |
+| Vida | igual hasta el min 2; después ln(x) = 0,207·t + 0,0082·t² (t = min − 2): crece cada minuto un poco más (~×1,23/min al empezar, ~×1,45 en el min 12) | ×1,5 | ×7,6 | ×28 |
+| Velocidad | +4,5 % por minuto desde el min 4, sin tope | ×1 | ×1,27 | ×1,5 |
+| Daño | ln(x) = 0,05·m + 0,001·m², sin tope | ×1,24 | ×1,8 | ×2,6 |
+| Tipos de enemigo y formaciones | en ventanas al azar | | | |
 
-**Recta final:** cuando todo está al máximo (cupos llenos y nivel 5), subir de nivel ya
-no cura, la vida de los enemigos pasa a subir **×1,5 por minuto**, su velocidad **+10 %
-por minuto** (el rápido alcanza tu velocidad máxima a los ~3 min) y su daño **+10 % por
-minuto sin tope** (antes quedaba en ×2 desde el min ~14 y la regeneración aguantaba los
-roces). Solo con la vida, una build que esquiva y regenera (velocidad y vida al máximo,
-sin daño) aguantaba 5:20 esquivando («me dejé morir porque era largo»). La velocidad no
-sube más: los enemigos normales no deberían superarte (moverte bien es la habilidad
-central); el cierre viene de que te encierran por delante (ver «la cola del grupo») y
-de que cada roce duele más. Después del techo ya
-no pasaba nada interesante y se podía seguir indefinidamente (17:21 y 14:56, «me dejé
-morir»); ahora una buena partida termina 2–3 min después de llegar al techo, en una
-pelea cada vez más difícil.
+- **Vida igual hasta el min 2:** el arma inicial mata al básico de un golpe. Con la vida
+  subiendo desde el principio pedía dos y la partida normal caía a 1:42.
+- **Velocidad:** el básico (40 px/s) llega a 51 en el min 10 y a 60 en el 15; tú vas a
+  70–98. Los normales no deberían superarte: moverte bien es la habilidad central. El
+  rápido (75) te supera hacia el min 11 con la velocidad al máximo.
+- **Daño sin tope y acelerando:** con tope (×2 desde el min ~14) la regeneración
+  aguantaba los roces de quien arrastra al grupo.
+- **El techo** (todo al máximo: cupos llenos y nivel 5) solo significa que ya no hay
+  tarjetas ni cura al subir de nivel; no cambia la dificultad.
+
+Cómo se llegó aquí: primero ×1,27 por minuto desde el min 2 (antes, +25 %/min desde el
+min 4 y el doble cada 2 min desde el 8: una meseta cómoda y después una pared). Después,
+una **recta final** que empezaba al completar la build: vida ×1,5/min, velocidad y daño
++10 %/min. Funcionaba, pero era un rompecabezas de tramos con cortes en minutos
+distintos y rompía «Justo» (la dificultad dependía de cuándo completabas la build:
+juntar gemas te adelantaba lo difícil). Las curvas continuas dan los mismos tiempos
+con menos reglas.
 
 Fases:
 
@@ -263,7 +273,7 @@ Fases:
 | 1–4 | Más enemigos hasta el tope; llegan el **rápido y débil** y el **lento con mucha vida** | Se arma la build; cada tipo pide otra respuesta |
 | 2:30–4 | Primeras **formaciones** (anillo, estampida) | Se resuelven moviéndote, no con daño: llegan aunque la build sea débil |
 | 4–8 | Tope de cantidad; los enemigos aceleran; **jefes**; muro (5) y anillo doble (7) | La build se pone a prueba; cada formación pide otra respuesta |
-| ~9+ | Las mejoras llegan al techo: **recta final** | Termina en 2–3 min, peleando |
+| ~8–10 | La dificultad alcanza a la build; quien juega bien completa la build hacia el 9 | Una muy buena partida termina 1–3 min después, peleando |
 
 ### Eventos al azar
 Lo que tenía fecha fija se volvía predecible (el anillo del min 6 sorprendía una vez).
@@ -501,6 +511,32 @@ Con jefes cada 2:30–3:30 una buena partida veía ~3; ahora cada 1:30–2:30 (~
 | 44 ms (una muy buena partida) | 10:51 | 10:20 | 10:31 | 10:49 | **10:36** | 1:56–2:18 |
 | Arrastra al grupo, 44 ms | 11:44 | 12:01 | 10:49 | 11:44 | **11:35** | 2:15–2:44 |
 | Arrastra al grupo, 44 ms, desde el min 10 | 12:12 | 12:42 | 12:23 | 12:27 | **12:28** | 2:12–2:42 |
+
+- **Curvas continuas** en vez de tramos y recta final (ver «Curva de dificultad»; «con
+  gradual me refería a toda la partida»). Ajustes probados: con la vida subiendo desde
+  el min 0, la partida normal caía a 1:42; con la vida acelerando más (0,011·t²), la muy
+  buena caía a 8:37 sin acortar las largas de quien arrastra; con el daño acelerando el
+  doble (0,002·m²), la muy buena caía a 9:31 y quien arrastra terminaba 1:25–1:55 tras
+  completar la build.
+
+| Bot | Disparo | Aura | Órbita | Onda | Mediana | Tras completar la build |
+|---|---|---|---|---|---|---|
+| ~175 ms (como una persona) | 4:43 | 4:15 | 4:14 | 4:09 | **4:23** | 0:56–1:49 |
+| 44 ms (una muy buena partida) | 9:38 | 9:57 | 9:36 | 10:43 | **9:57** | 1:47–2:03 |
+| Arrastra al grupo, 44 ms | 11:10 | 10:42 | 9:48 | 10:57 | **10:48** | 1:59–2:13 |
+| Arrastra al grupo, 44 ms, desde el min 10 | 11:58 | 13:27 | 11:51 | 11:57 | **12:06** | 1:51–3:27 |
+
+Las más largas de quien arrastra (p90) bajaron de 16–18 a 13–15 min.
+
+- **Reciclaje de la cola gradual** (una recta, 0,12/s por minuto, en vez de 1,5/s fijo;
+  con 0,15 la muy buena caía a 9:25). Probado desde cero con las curvas continuas:
+  6:39, nivel 26, «se siente bien».
+
+| Bot | Disparo | Aura | Órbita | Onda | Mediana | Tras completar la build |
+|---|---|---|---|---|---|---|
+| ~175 ms (como una persona) | 4:50 | 4:27 | 4:07 | 4:25 | **4:28** | 1:23–1:44 |
+| 44 ms (una muy buena partida) | 9:20 | 9:20 | 9:44 | 10:17 | **9:44** | 1:27–2:17 |
+| Arrastra al grupo, 44 ms | 11:00 | 11:11 | 8:50 | 11:14 | **10:53** | 1:58–2:15 |
 
 El registro (`SWARM_LOG`) anota también el segundo del techo (`techo=`, -1 si no llegó),
 cada formación (`formacion=… segundo=…`) y el segundo de cada tarjeta (`tarjetas=…`,

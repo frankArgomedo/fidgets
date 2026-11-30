@@ -151,35 +151,32 @@ static float frange(float lo, float hi) { return lo + (hi - lo) * frand(); }
 #define XP_CAP 85
 static int xp_need(void) { int n = 5 + 4 * (level - 1); return n < XP_CAP ? n : XP_CAP; }
 
-/* curva de dificultad (ideas/swarm.md): multiplicadores según el minuto */
-#define HP_GROWTH 1.27f   /* vida de los enemigos: x1,27 por minuto desde el min 2, sin saltos */
-static float hp_curve(float m) {
-    float h = m < 2 ? 1 : powf(HP_GROWTH, m - 2);
-    /* recta final: desde que todo está al máximo, x1,5 por minuto en vez de x1,27 */
-    if (ceil_t >= 0 && game_t > ceil_t) h *= powf(1.5f / HP_GROWTH, (game_t - ceil_t) / 60);
-    return h;
-}
-/* velocidad: básico y lento aceleran entre el min 4 y el 12; el rápido ya va al tope */
-static const float EN_SPD_MAX[4] = { 55, 75, 35, 35 };
-static float en_speed(int type, float m) {
-    float t = m < 4 ? 0 : m > 12 ? 1 : (m - 4) / 8;
-    float v = EN_SPD[type] + (EN_SPD_MAX[type] - EN_SPD[type]) * t;
-    /* recta final: +10 % por minuto desde el techo, para que esquivar tampoco alcance */
-    if (ceil_t >= 0 && game_t > ceil_t) v *= 1 + 0.10f * (game_t - ceil_t) / 60;
-    return v;
-}
+/* curva de dificultad (ideas/swarm.md): una curva continua por variable, solo según el
+ * minuto (igual para todos), sin tramos ni topes. Al principio tu build crece más rápido
+ * que la dificultad; hacia el min 8–10 se cruzan y después la dificultad te pasa cada
+ * vez más rápido: el cierre sale solo, sin depender de cuándo completas la build.
+ * vida: igual hasta el min 2 (el arma inicial mata al básico de un golpe; si su vida
+ * sube un poco, pide dos y el inicio se vuelve mucho más difícil); después
+ * ln(x) = HP_A·t + HP_B·t² con t = m − 2: crece cada minuto un poco más que el anterior
+ * (~x1,23 por minuto en el min 2, ~x1,45 en el min 12) */
+#define HP_A 0.207f
+#define HP_B 0.0082f
+static float hp_curve(float m) { float t = m > 2 ? m - 2 : 0; return expf(HP_A * t + HP_B * t * t); }
+/* velocidad: +SPD_K por minuto desde el min 4, pareja y sin tope */
+#define SPD_K 0.045f
+static float en_speed(int type, float m) { return EN_SPD[type] * (1 + SPD_K * (m > 4 ? m - 4 : 0)); }
 /* el lento y el jefe resisten el empuje y el frenado (les afecta la mitad; al jefe, el
  * empuje no le afecta) */
 static float resist(int type) { return type == EN_SLOW || type == EN_BOSS ? 0.5f : 1; }
-#define TAIL_RATE 1.5f   /* enemigos de la cola del grupo que reaparecen delante, por segundo */
+/* enemigos de la cola del grupo que reaparecen delante, por segundo: una recta desde el
+ * inicio, TAIL_K por minuto de partida (0,36 en el min 3, 1,2 en el 10, sin tope) */
+#define TAIL_K 0.12f
 static float tail_acc;
-static float dmg_curve(float m) {
-    float d = powf(1.1f, floorf(m / 2));
-    if (d > 2) d = 2;
-    /* recta final: +10 % por minuto, sin tope (con el tope, la regeneración aguantaba) */
-    if (ceil_t >= 0 && game_t > ceil_t) d *= 1 + 0.10f * (game_t - ceil_t) / 60;
-    return d;
-}
+/* daño: ln(x) = DMG_A·m + DMG_B·m², sin tope (con tope, la regeneración aguantaba los
+ * roces de quien arrastra al grupo): ~x1,24 en el min 4, ~x1,8 en el 10, ~x2,7 en el 15 */
+#define DMG_A 0.05f
+#define DMG_B 0.001f
+static float dmg_curve(float m) { return expf(DMG_A * m + DMG_B * m * m); }
 
 static void spawn(int type, int on_screen) {
     for (int i = 0; i < MAXE; i++) if (!en[i].alive) {
@@ -235,7 +232,7 @@ static void deal_cards(void) {
         if (!lvl[i] && (i < N_ATTACKS ? atk >= MAX_ATTACKS : pas >= MAX_PASSIVES)) continue;
         cand[nc++] = i;
     }
-    if (nc == 0) {   /* todo al máximo: recta final (ya no cura; ver hp_curve) */
+    if (nc == 0) {   /* todo al máximo (el techo): ya no hay tarjetas ni cura */
         if (ceil_t < 0) ceil_t = game_t;
         pending = 0;
         return;
@@ -488,7 +485,7 @@ static void tick(float dt) {
     float far_d = view_r() + 40, edmg = dmg_curve(m);
     /* solo con el cupo casi lleno (el grupo que te sigue lo ocupa); con pocos enemigos ya
      * aparecen nuevos por todos lados */
-    tail_acc = alive * 4 >= cap_visible() * 3 ? tail_acc + TAIL_RATE * dt : 0;
+    tail_acc = alive * 4 >= cap_visible() * 3 ? tail_acc + TAIL_K * m * dt : 0;
     if (tail_acc > 2) tail_acc = 2;
     for (int i = 0; i < MAXE; i++) if (en[i].alive) {
         Enemy *e = &en[i];
