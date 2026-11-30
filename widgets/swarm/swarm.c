@@ -13,8 +13,8 @@
  *                      en nivel 3 y el jugador no muere
  *   SWARM_LOG = ruta   al morir, agrega una línea a ese archivo con el ataque inicial,
  *                      el tiempo, el nivel y las mejoras (para calibrar la simulación)
- *   SWARM_START = min  empieza en ese minuto (para probar), con las mejoras que tendrías
- *                      a esa altura elegidas al azar; no cuenta para el récord
+ *   SWARM_START = min  empieza en ese minuto (para probar): eliges de una vez las tarjetas
+ *                      que tendrías a esa altura; no cuenta para el récord
  */
 #include "widget.h"
 #include <windows.h>
@@ -23,7 +23,7 @@
 #define W 240
 #define H 240
 #define N_CARDS 3   /* tarjetas al subir de nivel */
-#define MAXE 96     /* enemigos en memoria: los ~54 visibles, los que vienen llegando y una formación */
+#define MAXE 128    /* enemigos en memoria: los ~54 visibles, los que vienen llegando y una formación (el muro, 61) */
 #define MAXP 32     /* proyectiles */
 #define MAXG 32     /* gemas */
 #define PI 3.14159265f
@@ -171,7 +171,15 @@ static float en_speed(int type, float m) {
 /* el lento y el jefe resisten el empuje y el frenado (les afecta la mitad; al jefe, el
  * empuje no le afecta) */
 static float resist(int type) { return type == EN_SLOW || type == EN_BOSS ? 0.5f : 1; }
-static float dmg_curve(float m) { float d = powf(1.1f, floorf(m / 2)); return d > 2 ? 2 : d; }
+#define TAIL_RATE 1.5f   /* enemigos de la cola del grupo que reaparecen delante, por segundo */
+static float tail_acc;
+static float dmg_curve(float m) {
+    float d = powf(1.1f, floorf(m / 2));
+    if (d > 2) d = 2;
+    /* recta final: +10 % por minuto, sin tope (con el tope, la regeneración aguantaba) */
+    if (ceil_t >= 0 && game_t > ceil_t) d *= 1 + 0.10f * (game_t - ceil_t) / 60;
+    return d;
+}
 
 static void spawn(int type, int on_screen) {
     for (int i = 0; i < MAXE; i++) if (!en[i].alive) {
@@ -286,21 +294,16 @@ static void begin(int attack) {
         spawn(EN_BOSS, 0);
         for (int i = 0; i < 12; i++) drop_gem(px + (frand() - 0.5f) * W * 0.8f, py + (frand() - 0.5f) * H * 0.8f, 1, 0);
     }
-    if (start_min && !fill) {   /* SWARM_START: salta a ese minuto con mejoras al azar */
+    state = PLAY;
+    widget_set_fps(FPS_MOVE);
+    if (start_min && !fill) {   /* SWARM_START: salta a ese minuto y eliges las tarjetas de una vez */
         game_t = start_min * 60.0f;
         next_form = game_t + frange(5, 15); next_boss = game_t + frange(20, 40);
         int target = 1 + (int)(game_t / 16);   /* nivel típico a esa altura (simulación: ~1 cada 16 s) */
         if (target > 63) target = 63;
-        while (level < target) {
-            level++; level_t[level] = (short)game_t; pending = 1;
-            deal_cards();
-            if (state != CARDS) break;   /* todo al máximo: deal_cards marcó el techo */
-            choose((int)(rnd() % (unsigned)card_n));
-        }
-        pending = 0; hp = hp_max();
+        while (level < target) { level++; level_t[level] = (short)game_t; pending++; }
+        deal_cards();   /* una tras otra (choose sigue mientras queden); el reloj no corre hasta terminar */
     }
-    state = PLAY;
-    widget_set_fps(FPS_MOVE);
     widget_redraw();
 }
 
@@ -376,14 +379,6 @@ static void fire(void) {
  * entre las ya desbloqueadas, nunca la misma dos veces seguidas. Aparecen fuera de la
  * vista; la estampida y el muro se anuncian con una flecha en el borde (warn_*). */
 enum { F_RING, F_STAMPEDE, F_WALL, F_DOUBLE, F_COUNT };
-/* el muro avanza recto y, si vas hacia una punta, se corre de costado (hasta WALL_SLIDE
- * px/s) para quedar frente a ti: no se rodea ni con la velocidad al máximo (desde los
- * 100 px ganas 33 px/s y faltan ~165 en los ~5 s que tarda en llegar); queda buscar el
- * hueco (a menos de 40 px del centro) o romperlo. wall_c*: su centro; wall_n*: un costado */
-#define WALL_SLIDE 65.0f
-#define WALL_FREE  100.0f
-static int wall_on;
-static float wall_cx, wall_cy, wall_vx, wall_vy, wall_nx, wall_ny;
 static const float F_UNLOCK[F_COUNT] = { 0, 0, 5 * 60, 7 * 60 };   /* desde qué segundo */
 
 /* deja al menos n lugares libres: si no hay, se liberan los enemigos más lejanos */
@@ -451,18 +446,14 @@ static void formation(float m) {
         log_line(b, wsprintfA(b, "  formacion=%s segundo=%d\r\n", FN[f], (int)game_t));
     }
     float a = frand() * 2 * PI;
-    make_room(f == F_DOUBLE ? 30 : f == F_WALL ? 29 : f == F_STAMPEDE ? 38 : 15);
+    make_room(f == F_DOUBLE ? 30 : f == F_WALL ? 61 : f == F_STAMPEDE ? 38 : 15);
     switch (f) {
     case F_RING:     ring_at(view_r() + 10, a, m); break;
     case F_DOUBLE:   ring_at(view_r() + 10, a, m); ring_at(view_r() + 40, a + PI, m); break;
     case F_STAMPEDE: line_at(EN_FAST, 22, 16, a, 75, 2, 1, 2); warn_a = a; warn_t = 2; break;   /* ~350 px, dos filas */
-    case F_WALL: {   /* ~510 px, ~37–49 px/s; se corre de lado para quedar frente a ti (ver tick) */
-        float spd = en_speed(EN_SLOW, m) * 1.4f, r = W / 2.0f + spd * 2;
-        line_at(EN_SLOW, 32, 16, a, spd, 2, 3, 1); warn_a = a; warn_t = 2;
-        wall_on = 1; wall_cx = px + cosf(a) * r; wall_cy = py + sinf(a) * r;
-        wall_vx = -cosf(a) * spd; wall_vy = -sinf(a) * spd; wall_nx = -sinf(a); wall_ny = cosf(a);
-        break;
-    }
+    /* muro: ~1.000 px a ~37–49 px/s; rodearlo pide ~5 s de costado a toda velocidad, más
+     * de lo que tarda en llegar: queda el hueco o romperlo */
+    case F_WALL:     line_at(EN_SLOW, 64, 16, a, en_speed(EN_SLOW, m) * 1.4f, 2, 3, 1); warn_a = a; warn_t = 2; break;
     }
 }
 
@@ -491,25 +482,14 @@ static void tick(float dt) {
     if (game_t >= next_boss) { spawn(EN_BOSS, 0); next_boss += frange(90, 150); }
     if (game_t >= next_form) { formation(m); next_form += frange(35, 60); }
     if (warn_t > 0) warn_t -= dt;
-    if (wall_on) {   /* el muro se corre de lado hacia ti (los lentos en fila son los del muro) */
-        wall_cx += wall_vx * dt; wall_cy += wall_vy * dt;
-        /* solo si te alejas más de WALL_FREE de su centro (vas hacia una punta): cerca del
-         * centro, donde cae el hueco, no se mueve y llegar al hueco no cuesta */
-        float lat = (px - wall_cx) * wall_nx + (py - wall_cy) * wall_ny, mv = WALL_SLIDE * dt;
-        lat = lat > WALL_FREE ? lat - WALL_FREE : lat < -WALL_FREE ? lat + WALL_FREE : 0;
-        if (lat > mv) lat = mv;
-        if (lat < -mv) lat = -mv;
-        wall_cx += wall_nx * lat; wall_cy += wall_ny * lat;
-        int left = 0;
-        for (int i = 0; i < MAXE; i++) if (en[i].alive && en[i].straight && en[i].type == EN_SLOW) {
-            en[i].x += wall_nx * lat; en[i].y += wall_ny * lat; left++;
-        }
-        if (!left) wall_on = 0;
-    }
 
     /* enemigos: van hacia el jugador, se empujan entre sí, reaparecen por delante */
     float aura_r = lvl[IT_AURA] ? AURA_R[lvl[IT_AURA] - 1] * area_mul() : 0;
     float far_d = view_r() + 40, edmg = dmg_curve(m);
+    /* solo con el cupo casi lleno (el grupo que te sigue lo ocupa); con pocos enemigos ya
+     * aparecen nuevos por todos lados */
+    tail_acc = alive * 4 >= cap_visible() * 3 ? tail_acc + TAIL_RATE * dt : 0;
+    if (tail_acc > 2) tail_acc = 2;
     for (int i = 0; i < MAXE; i++) if (en[i].alive) {
         Enemy *e = &en[i];
         if (e->flash > 0) e->flash -= dt;
@@ -525,7 +505,16 @@ static void tick(float dt) {
             }
             continue;
         }
-        if (d > far_d && e->type != EN_BOSS) {   /* quedó atrás: reaparece por delante (el jefe no: te alcanza embistiendo) */
+        /* cola del grupo: fuera de la vista y detrás de hacia donde vas; de a TAIL_RATE por
+         * segundo reaparecen delante (si no, el grupo que te sigue ocupa todo el cupo y
+         * por delante no aparece nadie) */
+        int tail = 0;
+        if (e->type != EN_BOSS && tail_acc >= 1 && (mx || my)
+            && (fabsf(dx) > W / 2.0f + EN_SIZE[e->type] || fabsf(dy) > H / 2.0f + EN_SIZE[e->type])) {
+            tail = dx * mx + dy * my > 0.5f * d * sqrtf(mx * mx + my * my);
+            if (tail) tail_acc -= 1;
+        }
+        if ((d > far_d || tail) && e->type != EN_BOSS) {   /* quedó atrás: reaparece por delante (el jefe no: te alcanza embistiendo) */
             float a = (mx || my) ? atan2f(my, mx) + (frand() - 0.5f) * 2.0f : frand() * 2 * PI;
             e->x = px + cosf(a) * (view_r() + EN_SIZE[e->type]); e->y = py + sinf(a) * (view_r() + EN_SIZE[e->type]);
             continue;
@@ -559,8 +548,11 @@ static void tick(float dt) {
         float dx = en[j].x - en[i].x, dy = en[j].y - en[i].y, md = (EN_SIZE[en[i].type] + EN_SIZE[en[j].type]) / 2;
         float d2 = dx * dx + dy * dy;
         if (d2 >= md * md || d2 < 0.0001f) continue;
-        /* las filas (estampida, muro) no se deforman: empujan a los demás y nadie las empuja */
-        int si = en[i].straight || en[i].ch_ph == CH_DASH, sj = en[j].straight || en[j].ch_ph == CH_DASH;   /* el jefe embistiendo, tampoco */
+        /* las filas (estampida, muro) pasan a través de los demás sin empujarlos: si
+         * arrastraran a la masa que te sigue, la juntarían en el hueco y lo taparían */
+        if (en[i].straight || en[j].straight) continue;
+        /* el jefe embistiendo empuja y nadie lo empuja */
+        int si = en[i].ch_ph == CH_DASH, sj = en[j].ch_ph == CH_DASH;
         if (si && sj) continue;
         float d = sqrtf(d2), push = (md - d) * (si || sj ? 1 : 0.5f);
         dx /= d; dy /= d;

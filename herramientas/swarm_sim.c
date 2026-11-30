@@ -4,9 +4,11 @@
  * (ideas/swarm.md). No forma parte del widget: la compila y corre simular.ps1.
  *
  * Incluye swarm.c tal cual (la misma lógica que el widget) y reemplaza su main.
- * Dos bots (ver bot()); los dos eligen las tarjetas al azar.
+ * Tres bots (ver bot()); el jugador y el que huye eligen las tarjetas al azar, el que
+ * arrastra al grupo prefiere velocidad y vida (la build de esquivar).
  *
  * Uso: swarm_sim.exe [partidas por ataque inicial] [semilla] [ms de reacción del bot]
+ *                    [minuto de inicio, como SWARM_START] [bot: 0 todos, 1, 2 o 3]
  */
 #define main swarm_main
 #include "../widgets/swarm/swarm.c"
@@ -22,8 +24,11 @@ static int REACT = 8;   /* pasos entre decisiones del bot: 8 / 45 = ~175 ms, com
 /* Bots: deciden qué teclas mantiene pulsadas en este paso.
  *   BOT_PLAYER: como una persona: esquiva lo cercano, va por las gemas y, si su ataque
  *               es de cerca, se acerca a los enemigos hasta tenerlos a tiro.
- *   BOT_RUNNER: solo huye (nunca se acerca a nada): mide si escapar sin pelear alcanza. */
-enum { BOT_PLAYER, BOT_RUNNER };
+ *   BOT_RUNNER: solo huye (nunca se acerca a nada): mide si escapar sin pelear alcanza.
+ *   BOT_KITER:  arrastra al grupo, como lo juega una persona con experiencia: gira
+ *               alrededor del centro de la masa cercana a ~60–110 px, con la masa
+ *               siempre a un costado, y recoge las gemas que le quedan cerca. */
+enum { BOT_PLAYER, BOT_RUNNER, BOT_KITER, BOT_COUNT };
 static int bot_mode;
 static float wander;
 
@@ -49,7 +54,7 @@ static void bot(void) {
     float vx = 0, vy = 0;
     /* el jugador con ataque de cerca deja que lo rodeen un poco: solo le asusta lo que
      * está por tocarlo; el que solo huye y el del disparo se alejan desde 70 px */
-    float scare = (bot_mode == BOT_PLAYER && reach() > 0) ? 22 : 70;
+    float scare = bot_mode == BOT_KITER ? 30 : (bot_mode == BOT_PLAYER && reach() > 0) ? 22 : 70;
     for (int i = 0; i < MAXE; i++) if (en[i].alive) {
         float dx = px - en[i].x, dy = py - en[i].y, d = sqrtf(dx * dx + dy * dy) + 0.01f;
         float gap = d - EN_SIZE[en[i].type] / 2 - 6;
@@ -74,6 +79,26 @@ static void bot(void) {
             }
         }
     }
+    if (bot_mode == BOT_KITER) {
+        /* centro de la masa que lo sigue (sin filas ni jefes: esos se esquivan arriba) */
+        float cx = 0, cy = 0; int m = 0;
+        for (int i = 0; i < MAXE; i++) if (en[i].alive && !en[i].straight && en[i].type != EN_BOSS) {
+            float dx = en[i].x - px, dy = en[i].y - py;
+            if (dx * dx + dy * dy < 170 * 170) { cx += en[i].x; cy += en[i].y; m++; }
+        }
+        if (m) {
+            cx /= m; cy /= m;
+            float dx = px - cx, dy = py - cy, d = sqrtf(dx * dx + dy * dy) + 0.01f;
+            float radial = d < 60 ? 1.0f : d > 110 ? -0.6f : 0;   /* ni encima ni lejos */
+            vx += -dy / d + dx / d * radial; vy += dx / d + dy / d * radial;   /* gira a su alrededor */
+        }
+        float bd = 1e9f, gx = 0, gy = 0;   /* va por las gemas cercanas */
+        for (int i = 0; i < MAXG; i++) if (gm[i].alive) {
+            float dx = gm[i].x - px, dy = gm[i].y - py, d = dx * dx + dy * dy;
+            if (d < bd) { bd = d; gx = dx; gy = dy; }
+        }
+        if (bd < 120 * 120) { float d = sqrtf(bd) + 0.01f; vx += gx / d * 1.2f; vy += gy / d * 1.2f; }
+    }
     if (vx * vx + vy * vy < 0.04f) { wander += 0.01f; vx += cosf(wander) * 0.5f; vy += sinf(wander) * 0.5f; }
     float n = sqrtf(vx * vx + vy * vy);
     for (int k = 0; k < 4; k++) held[k] = 0;
@@ -91,6 +116,19 @@ typedef struct { float end, t2, t5, t15, tcap; int level; } Run;
 static float lv_t[LV_N][4000];
 static int lv_runs;
 
+/* tarjeta que elige: al azar, o (el que arrastra al grupo) la build de esquivar */
+static int pick_card(void) {
+    /* como tus partidas de 15:24 y 17:09: sus ataques al máximo, y de pasivas velocidad,
+     * vida, cadencia e imán (nada de daño ni área) */
+    static const int PREF[] = { IT_SPEED, IT_HEALTH, IT_RATE, IT_MAGNET };
+    if (bot_mode == BOT_KITER) {
+        for (int i = 0; i < card_n; i++) if (card_item[i] < N_ATTACKS && lvl[card_item[i]]) return i;   /* subir un ataque que ya tiene */
+        for (int p = 0; p < 4; p++) for (int i = 0; i < card_n; i++) if (card_item[i] == PREF[p]) return i;
+        for (int i = 0; i < card_n; i++) if (card_item[i] < N_ATTACKS) return i;   /* un ataque nuevo */
+    }
+    return (int)(rnd() % (unsigned)card_n);
+}
+
 static Run play(int attack) {
     Run r = { 0, -1, -1, -1, -1, 0 };
     best = 1 << 30;   /* nunca hay récord nuevo: la simulación no escribe el .ini */
@@ -98,14 +136,14 @@ static Run play(int attack) {
     begin(attack);
     int think = 0;
     while (state != RESULT && game_t < MAX_T) {
-        if (state == CARDS) { choose((int)(rnd() % (unsigned)card_n)); continue; }
+        if (state == CARDS) { choose(pick_card()); continue; }
         if (--think <= 0) { bot(); think = REACT; }   /* decide cada ~0,2 s, como una persona */
         tick(DT);
         if (level >= 2 && r.t2 < 0) r.t2 = game_t;
         if (level >= 5 && r.t5 < 0) r.t5 = game_t;
         if (level >= 15 && r.t15 < 0) r.t15 = game_t;
-        if (level >= 35 && r.tcap < 0) r.tcap = game_t;
     }
+    r.tcap = ceil_t;   /* el techo real: todo al máximo (deal_cards lo marca) */
     r.end = game_t;
     r.level = level;
     if (bot_mode == BOT_PLAYER && lv_runs < 4000) {
@@ -138,12 +176,18 @@ int main(int argc, char **argv) {
     if (n > 1000) n = 1000;
     if (argc > 2) for (int i = 0, s = atoi(argv[2]); i < s; i++) rnd();
     if (argc > 3 && atoi(argv[3]) > 0) { REACT = (int)(atoi(argv[3]) * FPS_MOVE / 1000.0f + 0.5f); if (REACT < 1) REACT = 1; }
+    if (argc > 4) { start_min = atoi(argv[4]); if (start_min < 0) start_min = 0; if (start_min > 30) start_min = 30; }
+    int only = argc > 5 ? atoi(argv[5]) : 0;
     printf("reaccion del bot: %d ms\n", (int)(REACT * 1000.0f / FPS_MOVE + 0.5f));
+    if (start_min) printf("empieza en el min %d (como SWARM_START)\n", start_min);
     static const char *NAMES[N_ATTACKS] = { "disparo", "aura", "orbita", "onda" };
+    static const char *BOTS[BOT_COUNT] = { "jugador (pelea y recoge gemas)", "que solo huye",
+                                           "que arrastra al grupo (build de velocidad y vida)" };
     static float all_end[4 * 1000];
-    for (bot_mode = 0; bot_mode < 2; bot_mode++) {
+    for (bot_mode = 0; bot_mode < BOT_COUNT; bot_mode++) {
+        if (only && only != bot_mode + 1) continue;
         int na = 0, g;
-        printf("\n== bot %s ==\n", bot_mode == BOT_PLAYER ? "jugador (pelea y recoge gemas)" : "que solo huye");
+        printf("\n== bot %s ==\n", BOTS[bot_mode]);
         printf("%-8s %6s %6s %6s %6s %6s | %6s %6s %6s %6s %6s\n", "inicio", "p10", "p25", "mediana", "p75", "p90",
                "niv2", "niv5", "niv15", "techo", "niv.fin");
         for (int a = 0; a < N_ATTACKS; a++) {

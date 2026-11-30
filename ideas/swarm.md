@@ -22,10 +22,13 @@ la variable no escribe nada. El simulador: `.\herramientas\simular.ps1` (ver
 «Simulación»).
 
 Para probar una parte sin empezar de cero, `SWARM_START` con el minuto (hasta 30):
-eliges el ataque y las mejoras que tendrías a esa altura (~1 cada 16 s) se eligen al
-azar; la vida, la velocidad y los eventos son los de ese minuto (la primera formación a
-los 5–15 s, el jefe a los 20–40 s). Desde el min 10 ya está todo al máximo: empieza en
-la recta final. No cuenta para el récord y el registro lo anota (`desde_min=`).
+eliges el ataque y después, una tras otra y con el reloj quieto, las tarjetas que
+tendrías a esa altura (~1 cada 16 s: ~18 desde el min 5, ~36 desde el 10); la vida, la
+velocidad y los eventos son los de ese minuto (la primera formación a los 5–15 s, el
+jefe a los 20–40 s). Desde el min 10 ya está todo al máximo: empieza en la recta final.
+No cuenta para el récord y el registro lo anota (`desde_min=`). Al principio las
+tarjetas se elegían al azar, pero la build pesa demasiado («como es random afecta en
+algo»: desde el 10, sin vida ni cadencia, 47 s).
 
 ```powershell
 $env:SWARM_START = 5; $env:SWARM_LOG = "$env:APPDATA\fidgets\swarm_partidas.txt"; .\bin\swarm.exe
@@ -172,12 +175,18 @@ Proporción de tipos que aparecen:
 | 4+ | 60 % | 25 % | 15 % |
 
 - Aparición: ~0,7 enemigos/s al empezar, subiendo hasta el tope de ~54 visibles hacia
-  el min 4. Arreglo fijo de **96 enemigos** (los visibles, los que vienen llegando de
+  el min 4. Arreglo fijo de **128 enemigos** (los visibles, los que vienen llegando de
   fuera de la vista y una formación).
 - Todos van derecho hacia el jugador y **se empujan un poco entre sí** para no apilarse
-  en un punto (se ve cuántos hay; con 96 son ~4.500 comparaciones por frame).
+  en un punto (se ve cuántos hay; con 128 son ~8.100 comparaciones por frame).
 - El que queda a más de ~170 px reaparece por delante: escapar corriendo no quita la
   presión.
+- **La cola del grupo reaparece delante:** con el cupo de 54 lleno en ¾ o más, de a 1,5
+  por segundo, los que quedan fuera de la vista y detrás de hacia donde vas reaparecen
+  por delante. Sin esto, el grupo que te sigue ocupaba todo el cupo y por delante no
+  aparecía nadie: arrastrarlo alcanzaba para siempre («apretaba un poco más al inicio
+  que cuando me mataron»). Con pocos enemigos no hace falta (ya aparecen por todos
+  lados) y en esas partidas cambiaba la duración (órbita: 4:25 → 2:58).
 - **Flecha al jefe:** mientras el jefe está fuera de la vista, una flecha en el borde de
   la ventana apunta hacia él (información: alfa ≥ 200). Que no aparezca de sorpresa.
 
@@ -234,10 +243,14 @@ por minuto desde el min 4 y el doble cada 2 min desde el 8: daba una meseta cóm
 después una pared). Ajustado con la simulación.
 
 **Recta final:** cuando todo está al máximo (cupos llenos y nivel 5), subir de nivel ya
-no cura, la vida de los enemigos pasa a subir **×1,5 por minuto** y su velocidad **+10 %
-por minuto** (el rápido alcanza tu velocidad máxima a los ~3 min). Solo con la vida, una
-build que esquiva y regenera (velocidad y vida al máximo, sin daño) aguantaba 5:20
-esquivando («me dejé morir porque era largo»). Después del techo ya
+no cura, la vida de los enemigos pasa a subir **×1,5 por minuto**, su velocidad **+10 %
+por minuto** (el rápido alcanza tu velocidad máxima a los ~3 min) y su daño **+10 % por
+minuto sin tope** (antes quedaba en ×2 desde el min ~14 y la regeneración aguantaba los
+roces). Solo con la vida, una build que esquiva y regenera (velocidad y vida al máximo,
+sin daño) aguantaba 5:20 esquivando («me dejé morir porque era largo»). La velocidad no
+sube más: los enemigos normales no deberían superarte (moverte bien es la habilidad
+central); el cierre viene de que te encierran por delante (ver «la cola del grupo») y
+de que cada roce duele más. Después del techo ya
 no pasaba nada interesante y se podía seguir indefinidamente (17:21 y 14:56, «me dejé
 morir»); ahora una buena partida termina 2–3 min después de llegar al techo, en una
 pelea cada vez más difícil.
@@ -272,19 +285,20 @@ aparición): así cada partida es igual de difícil en promedio y los récords s
 |---|---|---|---|
 | **Anillo** | siempre | 15 enemigos en círculo fuera de la vista, con un hueco de ~60° | abrirse paso o salir por el hueco |
 | **Estampida** | siempre | franja de dos filas de 22 rápidos (~350 px, más ancha que la vista; la segunda 14 px atrás y corrida medio lugar) que cruza en línea recta por donde estás, con un hueco de 3 | llegar al hueco a tiempo (2 s de aviso) |
-| **Muro** | min 5 | fila de 32 lentos (~510 px) con **el triple de vida**, que avanza en línea recta a 1,4 veces el paso del lento (~37–49 px/s), con un hueco de 3 cerca del centro; **si vas hacia una punta, se corre de costado** (hasta 65 px/s) para quedar frente a ti | buscar el hueco o romper la pared: rodearlo ya no se puede |
+| **Muro** | min 5 | fila de 64 lentos (~1.000 px) con **el triple de vida**, que avanza en línea recta a 1,4 veces el paso del lento (~37–49 px/s), con un hueco de 3 cerca del centro | buscar el hueco o romper la pared; rodearlo se puede, pero pide ~5 s de costado a toda velocidad |
 | **Anillo doble** | min 7 | dos anillos con los huecos en lados opuestos | elegir por dónde salir |
 
 - Desde el min 10, uno de cada tres enemigos de los anillos es lento.
-- **Muro que se corre de lado:** a menos de 100 px de su centro (donde cae el hueco, a
-  menos de 40 px) no se mueve de costado y llegar al hueco no cuesta; más allá se corre
-  hacia ti a 65 px/s. Ni con la velocidad al máximo (98) se rodea: desde los 100 px
-  ganas 33 px/s y faltan ~165 en los ~5 s que tarda en llegar. Con 510 px recto y sin
-  correrse «aún lo pude rodear». Se eligió frente a un muro en arco (sin perseguir,
-  pero rodeable corriendo hacia atrás y parecido al anillo), más largo (~1.000 px, no
-  cabe en memoria) y una pinza de dos muros (se escapa justo; se parece al anillo doble).
-- Las de línea recta no persiguen (salvo ese corrimiento del muro): cruzan y
-  desaparecen al alejarse. Nada las empuja
+- **Muro largo:** con 510 px «aún lo pude rodear». Se probó que se corriera de costado
+  para quedar frente a ti: no se rodeaba, pero «se siente raro» y la masa que te sigue,
+  arrastrada por el muro, tapaba el hueco («terminé pasando asumiendo daño»). Quedó
+  recto y de ~1.000 px (64 lentos; memoria de 128 enemigos). Descartados también: en
+  arco (rodeable corriendo hacia atrás; parecido al anillo) y una pinza de dos muros
+  (se escapa justo; parecida al anillo doble).
+- **Las filas pasan a través de los demás enemigos** sin empujarlos ni ser empujadas:
+  si arrastraran a la masa que te sigue, la juntarían en el hueco. Por un momento se
+  ven encimadas con la masa; la fila, el hueco y tú se siguen leyendo.
+- Las de línea recta no persiguen: cruzan y desaparecen al alejarse. Nada las empuja
   (ni los otros enemigos ni la onda): la fila no se deforma y aparta a los demás.
 - El hueco cae al azar cerca del medio. Antes eran de ~100 px y pasaban lejos si te
   movías («las vi pasar muy lejos»); más anchas que la vista, te alcanzan siempre.
@@ -338,7 +352,7 @@ sobre fondo oscuro y claro).
   hay ~114 px hasta el jugador, ~1,5 s para el enemigo rápido (75 px/s). En 200 son
   ~94 px (1,25 s) y las tarjetas no dan para «Velocidad»; en 280 sobra espacio en el
   inicio y los enemigos se ven chicos.
-- **Enemigos:** tope de 54 visibles (15 % de cobertura con enemigos de 12 px) y 96 en
+- **Enemigos:** tope de 54 visibles (15 % de cobertura con enemigos de 12 px) y 128 en
   memoria (los visibles, los que llegan y una formación entera). Se ve lleno pero se lee.
   Fórmula: visibles ≈ cobertura × área útil ÷ área de un enemigo; con más de ~20 % ya
   no se ve por dónde escapar. Al llegar al tope, la presión sube con más vida, no con
@@ -348,7 +362,8 @@ sobre fondo oscuro y claro).
 
 Consumo con la pantalla llena (54 enemigos, 3 ataques; `consumo.ps1` con
 `SWARM_FILL=1`): .exe 101 KB, memoria 1,79 MB, CPU en reposo 0 ms, dibujo 0,51–0,74 ms
-por frame (con 96 en memoria, igual que con 64). Todo dentro de los topes.
+por frame (con 128 en memoria: 102,5 KB, 1,80 MB, 0,49 ms; igual que con 64). Todo
+dentro de los topes.
 
 ### Simulación (paso 3)
 `herramientas\simular.ps1 [partidas] [semilla] [ms de reacción]` compila
@@ -356,7 +371,20 @@ por frame (con 96 en memoria, igual que con 64). Todo dentro de los topes.
 y juega cientos de partidas sin ventana con dos bots que eligen tarjetas al azar:
 - **jugador:** esquiva lo cercano, va por las gemas y, con un ataque de cerca, se acerca
   a los enemigos hasta tenerlos a tiro;
-- **que solo huye:** nunca se acerca a nada (mide si escapar sin pelear alcanza).
+- **que solo huye:** nunca se acerca a nada (mide si escapar sin pelear alcanza);
+- **que arrastra al grupo:** gira alrededor del centro de la masa que lo sigue a
+  ~60–110 px, con la masa a un costado, y va por las gemas cercanas; sube primero sus
+  ataques y de pasivas elige velocidad, vida, cadencia e imán (la build de esquivar).
+
+`-Desde <min>` empieza en ese minuto como `SWARM_START`; `-Bots <n>` corre uno solo
+(1 jugador, 2 el que huye, 3 el que arrastra al grupo).
+
+**Calibración del que arrastra al grupo:** a **44 ms** reproduce tus partidas con esa
+estrategia: desde el min 10, mediana **17:06** (tú: 17:09); desde cero, **15:14** con
+el techo a ~9:15 (tú: 15:24, techo en el 10:04). A 175 ms muere enseguida (10:48 desde
+el 10): arrastrar al grupo bien pide planear, y una persona lo compensa con reacción.
+El bot jugador no arrastra al grupo, y por eso decía 2–3 min tras el techo mientras tú
+aguantabas 5–7.
 
 **Calibración con partidas reales** (registro `SWARM_LOG`, eligiendo siempre la primera
 tarjeta, que equivale a elegir al azar como el bot): disparo 5:06, aura 3:44, órbita
@@ -453,11 +481,26 @@ Con jefes cada 2:30–3:30 una buena partida veía ~3; ahora cada 1:30–2:30 (~
 - **Estampida que se veía chica y muro que se rodeaba** (desde el min 5 con
   `SWARM_START`: el jefe «volvía embistiendo», «el muro aún lo pude rodear», la
   estampida «es pequeña»): estampida en doble fila y muro que se corre de lado.
+- **El muro que se corría se sentía raro y llegaba con el hueco tapado:** muro recto de
+  ~1.000 px y filas que no empujan a la masa.
 
 | Bot | Disparo | Aura | Órbita | Onda | Mediana | Tras el techo |
 |---|---|---|---|---|---|---|
-| ~175 ms (como una persona) | 4:43 | 4:18 | 4:13 | 4:38 | **4:32** | 1:29–2:15 |
-| 44 ms (una muy buena partida) | 9:50 | 10:19 | 10:17 | 10:54 | **10:25** | 2:20–2:54 |
+| ~175 ms (como una persona) | 4:50 | 4:19 | 4:25 | 4:16 | **4:25** | 1:46–2:09 |
+| 44 ms (una muy buena partida) | 10:19 | 9:47 | 10:22 | 10:50 | **10:28** | 2:24–2:38 |
+
+- **Arrastrar al grupo alargaba la recta final** (5–7,5 min con el bot que arrastra):
+  la cola del grupo reaparece delante (1,5 por segundo con el cupo en ¾) y el daño sube
+  +10 %/min sin tope tras el techo. Ajustes probados: con 2 por segundo y +20 %/min,
+  1:30–1:55 (corto; el daño pesaba poco: sin él, 1:53–2:33); reciclando siempre, la
+  órbita caía a 2:58; solo con el cupo lleno, el que arrastra volvía a 3:42–5:12.
+
+| Bot | Disparo | Aura | Órbita | Onda | Mediana | Tras el techo |
+|---|---|---|---|---|---|---|
+| ~175 ms (como una persona) | 4:25 | 4:18 | 4:18 | 4:04 | **4:15** | 1:13–1:52 |
+| 44 ms (una muy buena partida) | 10:51 | 10:20 | 10:31 | 10:49 | **10:36** | 1:56–2:18 |
+| Arrastra al grupo, 44 ms | 11:44 | 12:01 | 10:49 | 11:44 | **11:35** | 2:15–2:44 |
+| Arrastra al grupo, 44 ms, desde el min 10 | 12:12 | 12:42 | 12:23 | 12:27 | **12:28** | 2:12–2:42 |
 
 El registro (`SWARM_LOG`) anota también el segundo del techo (`techo=`, -1 si no llegó),
 cada formación (`formacion=… segundo=…`) y el segundo de cada tarjeta (`tarjetas=…`,
@@ -471,8 +514,22 @@ desde el nivel 2).
   se ve a tiempo y la estampida se lee («me metí por el hueco»).
 - Probado: el jefe que te alcanza embistiendo funciona («me podía librar un poco de la
   presión por un momento, pero no quedaba lejos»).
-- Probar: ¿el muro que se corre de lado se siente justo o tramposo? ¿la estampida en
-  doble fila se nota? ¿la recta final cierra en 2–3 min aunque la build sea de esquivar?
+- Probado: el muro largo funciona («el hueco queda algo más libre; sí alcanzo a
+  rodearlo pero demora bastante más, considero que está bien; se sigue leyendo bien»).
+  Quedan tres respuestas que cuestan distinto: el hueco, romperlo o rodearlo.
+- Probado: la estampida en doble fila «se ve bien».
+- **La recta final no cierra si arrastras al grupo** (desde el min 10 con la build de
+  esquivar: 17:09, «me mataron»; «apretaba un poco más al inicio que cuando me
+  mataron», «tenía un grupo grande siguiéndome además de un par de jefes»). El bot que
+  arrastra al grupo lo reproduce: 5–7,5 min tras el techo. Causas: el tope de 54
+  enemigos lo ocupa el grupo que te sigue (no aparecen nuevos por delante) y el daño
+  deja de subir en ×2 (min ~14), por debajo de la regeneración. Arreglado, medido con
+  ese bot: la cola del grupo reaparece delante y el daño sube sin tope en la recta
+  final (ver «Simulación»). Probado desde el min 10 (disparo, aura, onda, daño, cadencia,
+  velocidad y vida): 15:26, 5:26 tras el techo (antes 7:09); «sí me llegaban enemigos
+  por delante», «no noté nada de que desaparezcan», «el final lo siento como un cierre,
+  no un corte de golpe». Más largo que lo que predice el bot (2:12–2:42): falta ver con
+  más partidas si es la build (con daño), la práctica o el arreglo que se queda corto.
 - **Jefe:** si la embestida no alcanza para hacerlo desafiante, una escolta (anillo de 8
   básicos al bajar a la mitad de vida).
 - **Tipos de jefe** (para después): cada tipo con otro comportamiento y otra forma
