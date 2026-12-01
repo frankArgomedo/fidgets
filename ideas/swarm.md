@@ -321,12 +321,27 @@ aparición): así cada partida es igual de difícil en promedio y los récords s
 - Si no hay lugar en memoria, se liberan los enemigos más lejanos.
 
 Otros:
-- **Jefe:** un enemigo grande (~24 px) con mucha vida y **embestida**: cada ~4 s, si
-  está a la vista, se para 0,8 s marcando con una línea de puntos `accent` hacia donde
-  estabas, y se lanza en línea recta a 110 px/s (~3 veces su paso) durante 1,8 s
-  (~200 px: arranca en el borde y se pasa de largo). Mientras embiste, nada lo empuja
-  ni lo frena. Pide mirarlo y apartarse a tiempo; antes era un lento grande y «solo es
-  tiempo» matarlo.
+- **Jefe:** un enemigo grande (~24 px) con mucha vida y **embestida doble**: cada ~4 s,
+  si está a la vista, se para 0,55 s marcando con una línea de puntos `accent` hacia
+  donde estabas y se lanza en línea recta hasta 90 px más allá de ese punto (210 px como
+  máximo): siempre te cruza y termina a la vista (el borde está a 120 px); al terminar
+  vuelve a apuntarte, con un aviso corto de 0,35 s, y se lanza otra vez, ya desde
+  dentro de la vista. Con 210 px fijos la segunda lo dejaba encima de ti y la primera de
+  la vuelta siguiente salía ~90 px de la vista («se sale de la vista más
+  frecuentemente»); antes de la doble, el regreso desde fuera lo dejaba a ~40 px y salía
+  ~33 px. Hace la segunda más difícil (te llega en ~0,9 s desde el aviso en vez de
+  ~1,65 s); si se siente injusta, alargar su aviso a 0,45 s. Probado: «ahora no se sale
+  de nuestra vista». La velocidad sigue la curva de los enemigos: 160 px/s en el min 4 (~1,6 veces tu
+  velocidad base), ~200 en el min 10, ~240 en el min 15; así no queda atrás cuando subes
+  la tuya. El aviso no cambia con el tiempo (es tiempo de reacción). Mientras embiste,
+  nada lo empuja ni lo frena. Pide mirarlo y apartarse a tiempo; antes era un lento
+  grande y «solo es tiempo» matarlo.
+  Antes era una sola embestida a 110 px/s fija con 0,8 s de aviso: «no noto la
+  dificultad, la única vez que me mató fue porque me acerqué mucho» (con la velocidad al
+  máximo, 98 px/s, embestía casi a tu paso). Una escolta se descartó («no me agrada»).
+  Con bots que esquivan la línea (ver Simulación) la muy buena queda en 8:52 y el que
+  arrastra al grupo en 10:15; el jefe es ~10–15 % del daño recibido. Probado desde el min 5: «se nota más rápido», «la segunda embestida sí
+  es más desafiante, se siente como un verdadero jefe».
 - **Fuera de la vista, te alcanza embistiendo:** no camina, encadena embestidas hacia
   ti con 0,3 s de pausa (~95 px/s de media, casi tu velocidad máxima: solo escapas
   huyendo en línea recta con la velocidad al máximo). La flecha del borde late (más
@@ -383,11 +398,14 @@ y juega cientos de partidas sin ventana con dos bots que eligen tarjetas al azar
   a los enemigos hasta tenerlos a tiro;
 - **que solo huye:** nunca se acerca a nada (mide si escapar sin pelear alcanza);
 - **que arrastra al grupo:** gira alrededor del centro de la masa que lo sigue a
-  ~60–110 px, con la masa a un costado, y va por las gemas cercanas; sube primero sus
-  ataques y de pasivas elige velocidad, vida, cadencia e imán (la build de esquivar).
+  ~60–110 px, con la masa a un costado, hacia el lado con menos enemigos por delante, y
+  va por las gemas cercanas; sube sus ataques, junta tres pronto (sin órbita) y de
+  pasivas elige velocidad, vida, cadencia y daño (como tus trazas).
 
 `-Desde <min>` empieza en ese minuto como `SWARM_START`; `-Bots <n>` corre uno solo
-(1 jugador, 2 el que huye, 3 el que arrastra al grupo).
+(1 jugador, 2 el que huye, 3 el que arrastra al grupo). Los tres esquivan la embestida
+del jefe mirando su línea de aviso (`-SinEsquivar` lo apaga), y cada bot resume cuántas
+veces lo golpea el jefe por minuto y qué parte del daño es suya.
 
 **Calibración del que arrastra al grupo:** a **44 ms** reproduce tus partidas con esa
 estrategia: desde el min 10, mediana **17:06** (tú: 17:09); desde cero, **15:14** con
@@ -538,6 +556,53 @@ Las más largas de quien arrastra (p90) bajaron de 16–18 a 13–15 min.
 | 44 ms (una muy buena partida) | 9:20 | 9:20 | 9:44 | 10:17 | **9:44** | 1:27–2:17 |
 | Arrastra al grupo, 44 ms | 11:00 | 11:11 | 8:50 | 11:14 | **10:53** | 1:58–2:15 |
 
+- **Embestida doble y más rápida, y los bots la esquivan.** Los tres bots miran la
+  línea de aviso (y el camino mientras embiste): si están en él, se apartan hacia el
+  costado al que ya iban, sumado a lo demás que hacen (con su tiempo de reacción).
+  Apartarse siempre al costado más cercano y olvidando lo demás le cortaba la partida
+  al que arrastra al grupo (9:51 → 6:23: invertía su giro y se metía en el grupo).
+  `-SinEsquivar` lo apaga para comparar. «Golpes del jefe» = veces que te toca por
+  minuto con un jefe en juego.
+
+| Bot | Mediana sin esquivar | Mediana esquivando | Golpes del jefe/min (sin → con) | Daño que es del jefe (con) | Tras completar la build |
+|---|---|---|---|---|---|
+| ~175 ms | 4:10 | **4:10** | 4,3 → 1,9 | 9 % | — |
+| 44 ms | 6:51 | **8:52** | 3,1 → 1,1 | 15 % | — |
+| Arrastra al grupo, 44 ms | 9:51 | **10:15** | 1,7 → 1,0 | 13 % | 1:39–1:45 |
+
+  Sin esquivar, el bot sobrestimaba el jefe (la muy buena bajaba a 6:51). Esquivando,
+  el jefe es ~10–15 % del daño que recibe una buena partida: se siente, sin decidirla.
+  Tras completar la build quedan ~1:40 con el bot (objetivo 2–3 min); tu partida desde
+  el min 10 (antes de este cambio) aguantó 2:41.
+
+- **Calibración con trazas (`SWARM_TRACE`).** El widget graba 5 veces por segundo tu
+  posición, teclas, vida, enemigos a <30/60/120 px, el hueco al más cercano, el centro
+  del grupo y el jefe; y al frame cada cambio de teclas y de fase del jefe, y cada golpe.
+  El simulador graba lo mismo para el bot, y `herramientas\comparar_traza.py` resume
+  ambos. Dos partidas tuyas desde cero: 12:31 y 13:44, build completa 9:10 y 9:52, y
+  **3:21 y 3:52 tras la build**; el bot que arrastra al grupo hacía 10:30 con 1:45.
+  - Arrastras al grupo a la misma distancia que el bot (~60 px), pero con la mitad de
+    enemigos cerca desde el primer minuto (0–3 min: 3,9 a <120 px; el bot 15).
+  - Giras alrededor del grupo a los dos lados por igual (el bot, 76 % a uno). Enseñarle
+    a girar hacia el lado más libre lo emparejó (50 %) pero casi no cambió su duración.
+  - Hacerlo más cauto (apartarse desde 40–60 px en vez de 30) lo empeoró (7:56).
+  - **La diferencia eran las tarjetas:** juntas tres ataques pronto (disparo, aura,
+    onda) y de pasivas velocidad, vida, cadencia y **daño**; el bot elegía imán y dejaba
+    los ataques nuevos para el final. Con tus tarjetas: 12:43 empezando con disparo,
+    build a 9:23, **3:17 tras la build**, el jefe 5 % de los golpes (tú 5 %).
+
+| Bot que arrastra al grupo, 44 ms, con tus tarjetas | Disparo | Aura | Órbita | Onda | Mediana | Tras completar la build |
+|---|---|---|---|---|---|---|
+| | 12:28 | 12:19 | 11:52 | 12:25 | **12:17** | 2:23–3:03 |
+
+  Así, quien arrastra al grupo con una buena build queda en ~2:20–3 min tras completarla:
+  dentro del objetivo. Una tercera partida tuya (con imán en vez de daño): 10:49, build
+  a 9:45, 1:04 tras la build. Tus tres: 3:21, 3:52 y 1:04 tras la build (mediana 3:21);
+  el bot 2:54 de mediana: calibrado. Con los eventos al frame: pulsas una dirección de
+  costado ~220 ms después de que aparece la línea del jefe y al embestir ya estás fuera
+  de su camino el 63 % de las veces (el bot: 45 ms y 56 %; sus 44 ms no son tu reacción
+  literal, compensan que decide peor).
+
 El registro (`SWARM_LOG`) anota también el segundo del techo (`techo=`, -1 si no llegó),
 cada formación (`formacion=… segundo=…`) y el segundo de cada tarjeta (`tarjetas=…`,
 desde el nivel 2).
@@ -566,8 +631,6 @@ desde el nivel 2).
   por delante», «no noté nada de que desaparezcan», «el final lo siento como un cierre,
   no un corte de golpe». Más largo que lo que predice el bot (2:12–2:42): falta ver con
   más partidas si es la build (con daño), la práctica o el arreglo que se queda corto.
-- **Jefe:** si la embestida no alcanza para hacerlo desafiante, una escolta (anillo de 8
-  básicos al bajar a la mitad de vida).
 - **Tipos de jefe** (para después): cada tipo con otro comportamiento y otra forma
   (segunda señal, no solo color), la misma dificultad (la del reloj) y desbloqueados con
   el tiempo como las formaciones. Sin niveles de dificultad por jefe (habría que leerlos

@@ -15,6 +15,9 @@
  *                      el tiempo, el nivel y las mejoras (para calibrar la simulación)
  *   SWARM_START = min  empieza en ese minuto (para probar): eliges de una vez las tarjetas
  *                      que tendrías a esa altura; no cuenta para el récord
+ *   SWARM_TRACE = ruta al morir, agrega la traza de la partida (5 veces por segundo: tu
+ *                      posición, teclas, enemigos cerca, el grupo y el jefe; y cada golpe)
+ *                      para calibrar el bot con tu forma de jugar
  */
 #include "widget.h"
 #include <windows.h>
@@ -106,19 +109,30 @@ static const float EN_DMG[EN_TYPES]  = { 10, 6, 15, 20 };
 static const int   EN_XP[EN_TYPES]   = { 1, 1, 3, 0 };   /* el jefe deja la gema grande */
 
 /* embestida del jefe: camina; cada CH_EVERY s, si se ve, se para CH_AIM_T s marcando la
- * dirección (hacia donde estabas) y se lanza en línea recta CH_DASH_T s a CH_SPD */
+ * dirección (hacia donde estabas) y se lanza en línea recta hasta CH_OVER px más allá
+ * (CH_LEN como máximo: siempre termina a la vista, y la siguiente arranca a la vista); luego vuelve a
+ * apuntarte CH_AIM2_T s y se lanza otra vez (CH_DASHES en total). La velocidad sigue la
+ * curva de los enemigos (160 px/s en el min 4, ~1,6 veces tu velocidad base) para no
+ * quedarse atrás cuando subes la tuya; el aviso es tiempo de reacción y no cambia. */
 enum { CH_WALK, CH_AIM, CH_DASH };
-#define CH_EVERY  4.0f
-#define CH_AIM_T  0.8f
-#define CH_DASH_T 1.8f
-#define CH_SPD    110.0f   /* ~3 veces su paso; recorre ~200 px: arranca en el borde y se pasa de largo */
-/* fuera de la vista no camina: encadena embestidas con CH_FAR_AIM_T de pausa (~95 px/s
- * de media, casi tu velocidad máxima: solo escapas huyendo en línea recta) */
-#define CH_FAR_AIM_T 0.3f
+#define CH_EVERY   4.0f
+#define CH_AIM_T   0.55f
+#define CH_AIM2_T  0.35f
+#define CH_DASHES  2
+#define CH_SPD     160.0f
+#define CH_LEN     210.0f   /* largo máximo */
+#define CH_OVER    90.0f    /* termina a lo más esto más allá de donde estabas: dentro de la vista (borde a 120) */
+static float ch_speed(float m) { return CH_SPD * (1 + 0.045f * (m > 4 ? m - 4 : 0)); }   /* = SPD_K */
+/* fuera de la vista no camina: encadena embestidas de CH_FAR_DASH_T s a CH_FAR_SPD con
+ * CH_FAR_AIM_T de pausa (~95 px/s de media, casi tu velocidad máxima: solo escapas
+ * huyendo en línea recta) */
+#define CH_FAR_AIM_T  0.3f
+#define CH_FAR_DASH_T 1.8f
+#define CH_FAR_SPD    110.0f
 
 /* straight = 1: va en línea recta (vx, vy) y desaparece al alejarse (estampida, muro);
  * ch_*: embestida (solo el jefe) */
-typedef struct { float x, y, hp, orb_cd, flash, vx, vy, ch_t, ch_dx, ch_dy; int type, alive, wave_id, straight, ch_ph, ch_far; } Enemy;
+typedef struct { float x, y, hp, orb_cd, flash, vx, vy, ch_t, ch_dx, ch_dy, ch_len; int type, alive, wave_id, straight, ch_ph, ch_far, ch_n; } Enemy;
 typedef struct { float x, y, vx, vy, life, dmg; int pierce, alive, last; } Shot;
 typedef struct { float x, y; int xp, big, alive; } Gem;
 static Enemy en[MAXE];
@@ -137,6 +151,8 @@ static float t_fast, t_slow, next_form, surge_end, calm_end, warn_t, warn_a;
 static int last_form = -1;
 static int wave_id, level, xp, pending, held[4];
 static short level_t[64];   /* solo prototipo (SWARM_LOG): segundo de cada subida de nivel */
+static int tr_n, tr_hits, tr_evs;   /* solo prototipo (SWARM_TRACE): ver trace_sample */
+static float tr_acc;
 static int card_item[4], card_n;
 
 static float view_r(void) { return sqrtf((float)(W * W + H * H)) / 2; }   /* centro -> esquina */
@@ -279,6 +295,7 @@ static void begin(int attack) {
     lvl[attack] = 1;
     start_attack = attack;
     px = py = 0; hp = hp_max(); invuln = 0; game_t = 0; spawn_acc = 0; ceil_t = -1;
+    tr_n = tr_hits = tr_evs = 0; tr_acc = 0;
     /* ventanas (ideas/swarm.md): mismo reparto para todos, distinto en cada partida */
     t_fast = frange(90, 150); t_slow = frange(210, 270);
     next_boss = frange(210, 270); next_form = frange(150, 210); last_form = -1; warn_t = 0;
@@ -335,8 +352,120 @@ static void log_run(void) {
     }
 }
 
+/* solo prototipo (SWARM_TRACE = ruta): cómo juegas, para calibrar el bot. 5 veces por
+ * segundo guarda en memoria tu posición, teclas, vida, enemigos cerca, el centro del
+ * grupo que te sigue y el jefe; y cada golpe que recibes. Se escribe al morir. */
+#define TR_DT  0.2f
+#define TR_MAX 9000   /* 30 min */
+#define TR_NONE 32767
+typedef struct { short t, x, y, hp, cx, cy, bx, by; unsigned char keys, n30, n60, n120, gap, bph; } TraceRow;
+typedef struct { short t, x, y; unsigned char type, bph, straight; } TraceHit;
+static wchar_t trace_path[MAX_PATH];
+static TraceRow tr_row[TR_MAX];
+static TraceHit tr_hit[2000];
+/* eventos al frame: cada cambio de teclas y cada cambio de fase del jefe (con la
+ * dirección de su embestida), para medir reacción y giros con precisión de ~22 ms */
+#define TR_EV_MAX 16000
+typedef struct { int ms; short x, y, bx, by, dx, dy; unsigned char kind, val; } TraceEv;
+static TraceEv tr_ev[TR_EV_MAX];
+static unsigned char tr_bph_last[MAXE];
+static short tr_clamp(float v);
+
+static void trace_events(void) {
+    if (!trace_path[0]) return;
+    static int last_keys = -1;
+    int keys = held[0] | held[1] << 1 | held[2] << 2 | held[3] << 3;
+    if (tr_n == 0 && tr_evs == 0) { last_keys = -1; for (int i = 0; i < MAXE; i++) tr_bph_last[i] = 255; }
+    if (keys != last_keys && tr_evs < TR_EV_MAX) {
+        TraceEv *v = &tr_ev[tr_evs++];
+        v->ms = (int)(game_t * 1000); v->x = tr_clamp(px); v->y = tr_clamp(py); v->kind = 'k'; v->val = (unsigned char)keys;
+        v->bx = v->by = v->dx = v->dy = 0;
+        last_keys = keys;
+    }
+    for (int i = 0; i < MAXE; i++) {
+        Enemy *e = &en[i];
+        unsigned char ph = (unsigned char)(!e->alive || e->type != EN_BOSS ? 255 : e->ch_far ? 3 : e->ch_ph);
+        if (ph != tr_bph_last[i] && tr_evs < TR_EV_MAX) {
+            TraceEv *v = &tr_ev[tr_evs++];
+            v->ms = (int)(game_t * 1000); v->x = tr_clamp(px); v->y = tr_clamp(py); v->kind = 'b'; v->val = ph;
+            v->bx = tr_clamp(e->x - px); v->by = tr_clamp(e->y - py);
+            v->dx = (short)(e->ch_dx * 1000); v->dy = (short)(e->ch_dy * 1000);
+        }
+        tr_bph_last[i] = ph;
+    }
+}
+
+static short tr_clamp(float v) { return (short)(v > 32000 ? 32000 : v < -32000 ? -32000 : v); }
+
+static void trace_sample(float dt) {
+    if (!trace_path[0] || (tr_acc += dt) < TR_DT || tr_n >= TR_MAX) return;
+    tr_acc -= TR_DT;
+    TraceRow *r = &tr_row[tr_n++];
+    r->t = (short)(game_t * 10); r->x = tr_clamp(px); r->y = tr_clamp(py); r->hp = (short)hp;
+    r->keys = (unsigned char)(held[0] | held[1] << 1 | held[2] << 2 | held[3] << 3);
+    float cx = 0, cy = 0, gap = 255; int m = 0, n30 = 0, n60 = 0, n120 = 0;
+    r->bx = r->by = TR_NONE; r->bph = 255;
+    for (int i = 0; i < MAXE; i++) if (en[i].alive) {
+        float dx = en[i].x - px, dy = en[i].y - py, d = sqrtf(dx * dx + dy * dy);
+        float g = d - EN_SIZE[en[i].type] / 2 - 6;   /* lo que falta para que te toque */
+        if (g < gap) gap = g < 0 ? 0 : g;
+        n30 += g < 30; n60 += g < 60; n120 += g < 120;
+        if (en[i].type == EN_BOSS) {
+            if (r->bx == TR_NONE || fabsf(dx) + fabsf(dy) < abs(r->bx) + abs(r->by)) {
+                r->bx = tr_clamp(dx); r->by = tr_clamp(dy); r->bph = (unsigned char)(en[i].ch_far ? 3 : en[i].ch_ph);
+            }
+        } else if (!en[i].straight && d < 170) { cx += dx; cy += dy; m++; }
+    }
+    r->cx = m ? tr_clamp(cx / m) : TR_NONE; r->cy = m ? tr_clamp(cy / m) : TR_NONE;
+    r->n30 = (unsigned char)(n30 > 255 ? 255 : n30); r->n60 = (unsigned char)(n60 > 255 ? 255 : n60);
+    r->n120 = (unsigned char)(n120 > 255 ? 255 : n120); r->gap = (unsigned char)gap;
+}
+
+static void trace_hit(const Enemy *e) {
+    if (!trace_path[0] || tr_hits >= 2000) return;
+    TraceHit *h = &tr_hit[tr_hits++];
+    h->t = (short)(game_t * 10); h->x = tr_clamp(e->x - px); h->y = tr_clamp(e->y - py);
+    h->type = (unsigned char)e->type; h->straight = (unsigned char)e->straight;
+    h->bph = (unsigned char)(e->type == EN_BOSS ? (e->ch_far ? 3 : e->ch_ph) : 255);
+}
+
+static void trace_write(void) {
+    if (!trace_path[0]) return;
+    HANDLE f = CreateFileW(trace_path, FILE_APPEND_DATA, FILE_SHARE_READ, NULL, OPEN_ALWAYS, 0, NULL);
+    if (f == INVALID_HANDLE_VALUE) return;
+    static char b[65536];
+    int n = 0; DWORD wr;
+    #define TR_FLUSH() do { if (n > 65000) { WriteFile(f, b, (DWORD)n, &wr, NULL); n = 0; } } while (0)
+    n += wsprintfA(b + n, "# partida inicio=%d desde_min=%d segundos=%d nivel=%d techo=%d\r\n",
+                   start_attack, start_min, (int)game_t, level, ceil_t < 0 ? -1 : (int)ceil_t);
+    n += wsprintfA(b + n, "# t(ds) x y vida teclas(arriba=1,abajo=2,izq=4,der=8) a30 a60 a120 hueco grupo_x grupo_y jefe_x jefe_y jefe_fase(0 camina,1 apunta,2 embiste,3 lejos)\r\n");
+    for (int i = 0; i < tr_n; i++) {
+        TraceRow *r = &tr_row[i];
+        n += wsprintfA(b + n, "%d %d %d %d %d %d %d %d %d %d %d %d %d %d\r\n", r->t, r->x, r->y, r->hp, r->keys,
+                       r->n30, r->n60, r->n120, r->gap, r->cx, r->cy, r->bx, r->by, r->bph == 255 ? -1 : r->bph);
+        TR_FLUSH();
+    }
+    for (int i = 0; i < tr_hits; i++) {
+        TraceHit *h = &tr_hit[i];
+        n += wsprintfA(b + n, "golpe %d tipo=%d fila=%d desde_x=%d desde_y=%d jefe_fase=%d\r\n", h->t, h->type, h->straight,
+                       h->x, h->y, h->bph == 255 ? -1 : h->bph);
+        TR_FLUSH();
+    }
+    for (int i = 0; i < tr_evs; i++) {   /* ev <ms> k <teclas> x y  |  ev <ms> b <fase> x y jefe_x jefe_y dir_x dir_y (x1000) */
+        TraceEv *v = &tr_ev[i];
+        if (v->kind == 'k') n += wsprintfA(b + n, "ev %d k %d %d %d\r\n", v->ms, v->val, v->x, v->y);
+        else n += wsprintfA(b + n, "ev %d b %d %d %d %d %d %d %d\r\n", v->ms, v->val == 255 ? -1 : v->val, v->x, v->y,
+                            v->bx, v->by, v->dx, v->dy);
+        TR_FLUSH();
+    }
+    #undef TR_FLUSH
+    WriteFile(f, b, (DWORD)n, &wr, NULL);
+    CloseHandle(f);
+}
+
 static void game_over(void) {
     log_run();
+    trace_write();
     state = RESULT;
     int t = (int)game_t;
     new_record = !start_min && t > best;   /* empezar más adelante (SWARM_START) no vale */
@@ -457,6 +586,8 @@ static void formation(float m) {
 static void tick(float dt) {
     if (state != PLAY || paused) { widget_set_fps(0); return; }
     game_t += dt;
+    trace_events();
+    trace_sample(dt);
     float m = game_t / 60;
 
     /* moverse */
@@ -498,6 +629,7 @@ static void tick(float dt) {
             if (d < EN_SIZE[e->type] / 2 + 6 && invuln <= 0 && !fill) {
                 hp -= EN_DMG[e->type] * edmg;
                 invuln = 0.5f;
+                trace_hit(e);
                 if (hp <= 0) { game_over(); return; }
             }
             continue;
@@ -526,11 +658,18 @@ static void tick(float dt) {
             if (e->ch_ph == CH_WALK && !seen) {   /* lejos: encadena embestidas hacia ti */
                 e->ch_far = 1; e->ch_ph = CH_AIM; e->ch_t = CH_FAR_AIM_T; e->ch_dx = ux; e->ch_dy = uy;
             } else if (e->ch_ph == CH_WALK && e->ch_t <= 0) {   /* a la vista, cada CH_EVERY s */
-                e->ch_far = 0; e->ch_ph = CH_AIM; e->ch_t = CH_AIM_T; e->ch_dx = ux; e->ch_dy = uy;
-            } else if (e->ch_ph == CH_AIM && e->ch_t <= 0) { e->ch_ph = CH_DASH; e->ch_t = CH_DASH_T; }
-            else if (e->ch_ph == CH_DASH && e->ch_t <= 0) { e->ch_ph = CH_WALK; e->ch_t = e->ch_far ? 0 : CH_EVERY; }
+                e->ch_far = 0; e->ch_n = CH_DASHES; e->ch_ph = CH_AIM; e->ch_t = CH_AIM_T; e->ch_dx = ux; e->ch_dy = uy;
+                e->ch_len = fminf(CH_LEN, d + CH_OVER);
+            } else if (e->ch_ph == CH_AIM && e->ch_t <= 0) {
+                e->ch_ph = CH_DASH; e->ch_t = e->ch_far ? CH_FAR_DASH_T : e->ch_len / ch_speed(m); e->ch_n--;
+            } else if (e->ch_ph == CH_DASH && e->ch_t <= 0) {
+                if (!e->ch_far && e->ch_n > 0) {   /* la siguiente: vuelve a apuntarte, con aviso corto */
+                    e->ch_ph = CH_AIM; e->ch_t = CH_AIM2_T; e->ch_dx = ux; e->ch_dy = uy;
+                    e->ch_len = fminf(CH_LEN, d + CH_OVER);
+                } else { e->ch_ph = CH_WALK; e->ch_t = e->ch_far ? 0 : CH_EVERY; }
+            }
             if (e->ch_ph == CH_AIM) v = 0;
-            if (e->ch_ph == CH_DASH) { v = CH_SPD; ux = e->ch_dx; uy = e->ch_dy; }
+            if (e->ch_ph == CH_DASH) { v = e->ch_far ? CH_FAR_SPD : ch_speed(m); ux = e->ch_dx; uy = e->ch_dy; }
         }
         if (lvl[IT_AURA] == 5 && d < aura_r && e->ch_ph != CH_DASH) v *= 1 - 0.3f * resist(e->type);
         e->x += ux * v * dt; e->y += uy * v * dt;
@@ -538,6 +677,7 @@ static void tick(float dt) {
         if (d < rr && invuln <= 0 && !fill) {
             hp -= EN_DMG[e->type] * edmg;
             invuln = 0.5f;
+            trace_hit(e);
             if (hp <= 0) { game_over(); return; }
         }
     }
@@ -771,7 +911,7 @@ static void draw(void) {
     for (int i = 0; i < MAXG; i++) if (gm[i].alive) diamond(sx(gm[i].x), sy(gm[i].y), gm[i].big ? 5 : gm[i].xp > 3 ? 4 : 3, gc(COL_GEM));   /* la que acumula, más grande */
     /* aviso de embestida: línea de puntos por donde va a pasar el jefe (información) */
     for (int i = 0; i < MAXE; i++) if (en[i].alive && en[i].ch_ph == CH_AIM && !en[i].ch_far) {
-        float x = sx(en[i].x), y = sy(en[i].y), len = CH_SPD * CH_DASH_T;
+        float x = sx(en[i].x), y = sy(en[i].y), len = en[i].ch_len;
         for (float k = EN_SIZE[EN_BOSS] / 2 + 4; k < len; k += 8)
             gfx_circle(x + en[i].ch_dx * k, y + en[i].ch_dy * k, 1.5f, gc(theme->accent));
     }
@@ -866,6 +1006,7 @@ static void init(void) {
     wchar_t v[8];
     if (GetEnvironmentVariableW(L"SWARM_FILL", v, 8) > 0) fill = 1;
     if (GetEnvironmentVariableW(L"SWARM_LOG", log_path, MAX_PATH) >= MAX_PATH) log_path[0] = 0;
+    if (GetEnvironmentVariableW(L"SWARM_TRACE", trace_path, MAX_PATH) >= MAX_PATH) trace_path[0] = 0;
     if (GetEnvironmentVariableW(L"SWARM_START", v, 8) > 0)
         for (int i = 0; v[i] >= L'0' && v[i] <= L'9' && start_min < 30; i++) start_min = start_min * 10 + (v[i] - L'0');
     if (start_min > 30) start_min = 30;

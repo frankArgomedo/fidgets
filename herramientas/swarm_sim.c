@@ -9,6 +9,7 @@
  *
  * Uso: swarm_sim.exe [partidas por ataque inicial] [semilla] [ms de reacción del bot]
  *                    [minuto de inicio, como SWARM_START] [bot: 0 todos, 1, 2 o 3]
+ *                    [esquivar la embestida: 1 sí (por defecto), 0 no]
  */
 #define main swarm_main
 #include "../widgets/swarm/swarm.c"
@@ -50,11 +51,41 @@ static float reach(void) {   /* hasta dónde llega su ataque de cerca (0 = solo 
     return r;
 }
 
+/* esquivar la embestida: si estás en el camino que marca la línea de aviso (o el que
+ * recorre el jefe embistiendo), sal hacia el costado más cercano. Lo hacen los tres
+ * bots, como una persona que mira la línea; el tiempo de reacción es el de REACT.
+ * Devuelve 1 si hay que esquivar (y la dirección en *ox, *oy). */
+static int dodge = 1;
+static int dodge_charge(float *ox, float *oy) {
+    for (int i = 0; i < MAXE; i++) {
+        Enemy *e = &en[i];
+        if (!e->alive || e->type != EN_BOSS || e->ch_far || (e->ch_ph != CH_AIM && e->ch_ph != CH_DASH)) continue;
+        float rx = px - e->x, ry = py - e->y;
+        float along = rx * e->ch_dx + ry * e->ch_dy;            /* cuánto adelante del jefe */
+        float side = -rx * e->ch_dy + ry * e->ch_dx;            /* a qué lado de la línea */
+        float half = EN_SIZE[EN_BOSS] / 2 + 6 + 8;              /* lo que toca, más un margen */
+        if (along < -half || along > e->ch_len + half || fabsf(side) > half) continue;
+        /* hacia el costado al que ya ibas (no invierte el rumbo); si ibas de frente o
+         * quieto, al más cercano */
+        float s = side >= 0 ? 1.0f : -1.0f;
+        float go = -*ox * e->ch_dy + *oy * e->ch_dx;   /* *ox, *oy traen hacia dónde ibas */
+        if (fabsf(go) > 0.3f) s = go > 0 ? 1.0f : -1.0f;
+        *ox = -e->ch_dy * s; *oy = e->ch_dx * s;
+        return 1;
+    }
+    return 0;
+}
+
+static float kiter_scare = 30;   /* a cuánto hueco empieza a apartarse el que arrastra al grupo */
+static int orbit_pick = 1, orbit_dir = 1;   /* elige el sentido del giro (0: siempre antihorario, como antes) */
+/* tarjetas del que arrastra: 0 como antes, 1 tres ataques pronto, 2 además daño en vez
+ * de imán (como tus trazas del 2026-12-01: con 2 reproduce tus partidas) */
+static int card_mode = 2;
 static void bot(void) {
     float vx = 0, vy = 0;
     /* el jugador con ataque de cerca deja que lo rodeen un poco: solo le asusta lo que
      * está por tocarlo; el que solo huye y el del disparo se alejan desde 70 px */
-    float scare = bot_mode == BOT_KITER ? 30 : (bot_mode == BOT_PLAYER && reach() > 0) ? 22 : 70;
+    float scare = bot_mode == BOT_KITER ? kiter_scare : (bot_mode == BOT_PLAYER && reach() > 0) ? 22 : 70;
     for (int i = 0; i < MAXE; i++) if (en[i].alive) {
         float dx = px - en[i].x, dy = py - en[i].y, d = sqrtf(dx * dx + dy * dy) + 0.01f;
         float gap = d - EN_SIZE[en[i].type] / 2 - 6;
@@ -90,7 +121,26 @@ static void bot(void) {
             cx /= m; cy /= m;
             float dx = px - cx, dy = py - cy, d = sqrtf(dx * dx + dy * dy) + 0.01f;
             float radial = d < 60 ? 1.0f : d > 110 ? -0.6f : 0;   /* ni encima ni lejos */
-            vx += -dy / d + dx / d * radial; vy += dx / d + dy / d * radial;   /* gira a su alrededor */
+            /* hacia qué lado girar: el que tenga menos enemigos en el camino de adelante
+             * (como en tus trazas: giras a los dos lados por igual); solo cambia si el otro
+             * lado está claramente más libre, para no dudar a cada paso */
+            if (orbit_pick) {
+                float crowd[2] = { 0, 0 };
+                for (int s = 0; s < 2; s++) {
+                    float sg = s ? -1.0f : 1.0f, tx = -dy / d * sg, ty = dx / d * sg;
+                    for (float k = 25; k <= 75; k += 25) {
+                        float qx = px + tx * k, qy = py + ty * k;
+                        for (int i = 0; i < MAXE; i++) if (en[i].alive) {
+                            float ex = en[i].x - qx, ey = en[i].y - qy;
+                            if (ex * ex + ey * ey < 30 * 30) crowd[s] += 1;
+                        }
+                    }
+                }
+                int cur = orbit_dir > 0 ? 0 : 1;
+                if (crowd[1 - cur] < crowd[cur] * 0.6f - 1) orbit_dir = -orbit_dir;
+            }
+            float tx = -dy / d * orbit_dir, ty = dx / d * orbit_dir;
+            vx += tx + dx / d * radial; vy += ty + dy / d * radial;   /* gira a su alrededor */
         }
         float bd = 1e9f, gx = 0, gy = 0;   /* va por las gemas cercanas */
         for (int i = 0; i < MAXG; i++) if (gm[i].alive) {
@@ -100,6 +150,9 @@ static void bot(void) {
         if (bd < 120 * 120) { float d = sqrtf(bd) + 0.01f; vx += gx / d * 1.2f; vy += gy / d * 1.2f; }
     }
     if (vx * vx + vy * vy < 0.04f) { wander += 0.01f; vx += cosf(wander) * 0.5f; vy += sinf(wander) * 0.5f; }
+    /* esquivar pesa más que lo demás, pero se suma: no te tira encima del grupo */
+    float n0 = sqrtf(vx * vx + vy * vy) + 0.01f, ox = vx / n0, oy = vy / n0;
+    if (dodge && dodge_charge(&ox, &oy)) { vx = vx / n0 + ox * 2; vy = vy / n0 + oy * 2; }
     float n = sqrtf(vx * vx + vy * vy);
     for (int k = 0; k < 4; k++) held[k] = 0;
     if (n < 1e-6f) return;
@@ -118,16 +171,28 @@ static int lv_runs;
 
 /* tarjeta que elige: al azar, o (el que arrastra al grupo) la build de esquivar */
 static int pick_card(void) {
-    /* como tus partidas de 15:24 y 17:09: sus ataques al máximo, y de pasivas velocidad,
-     * vida, cadencia e imán (nada de daño ni área) */
+    /* como tus partidas: tres ataques (sin órbita) y al máximo; de pasivas velocidad,
+     * vida, cadencia y daño (o imán con card_mode 0); nada de área */
     static const int PREF[] = { IT_SPEED, IT_HEALTH, IT_RATE, IT_MAGNET };
+    static const int PREF_DMG[] = { IT_SPEED, IT_HEALTH, IT_RATE, IT_DMG };
+    const int *pref = card_mode == 2 ? PREF_DMG : PREF;
     if (bot_mode == BOT_KITER) {
         for (int i = 0; i < card_n; i++) if (card_item[i] < N_ATTACKS && lvl[card_item[i]]) return i;   /* subir un ataque que ya tiene */
-        for (int p = 0; p < 4; p++) for (int i = 0; i < card_n; i++) if (card_item[i] == PREF[p]) return i;
+        if (card_mode) {   /* como tus trazas: junta tres ataques pronto (disparo, aura, onda) */
+            int na = 0;
+            for (int a = 0; a < N_ATTACKS; a++) na += lvl[a] > 0;
+            if (na < 3) for (int i = 0; i < card_n; i++) if (card_item[i] < N_ATTACKS && card_item[i] != IT_ORBIT) return i;
+        }
+        for (int p = 0; p < 4; p++) for (int i = 0; i < card_n; i++) if (card_item[i] == pref[p]) return i;
         for (int i = 0; i < card_n; i++) if (card_item[i] < N_ATTACKS) return i;   /* un ataque nuevo */
     }
     return (int)(rnd() % (unsigned)card_n);
 }
+
+/* golpes del jefe (por bot): cuántas veces te toca por minuto con jefe en juego y qué
+ * parte del daño recibido es suya */
+static float boss_time, dmg_all, dmg_boss;
+static int boss_hits;
 
 static Run play(int attack) {
     Run r = { 0, -1, -1, -1, -1, 0 };
@@ -138,7 +203,15 @@ static Run play(int attack) {
     while (state != RESULT && game_t < MAX_T) {
         if (state == CARDS) { choose(pick_card()); continue; }
         if (--think <= 0) { bot(); think = REACT; }   /* decide cada ~0,2 s, como una persona */
+        float hp0 = hp; int boss = 0, boss_touch = 0;
+        for (int i = 0; i < MAXE; i++) if (en[i].alive && en[i].type == EN_BOSS) {
+            boss = 1;
+            float dx = en[i].x - px, dy = en[i].y - py;
+            if (sqrtf(dx * dx + dy * dy) < EN_SIZE[EN_BOSS] / 2 + 6 + 4) boss_touch = 1;
+        }
         tick(DT);
+        if (boss) boss_time += DT;
+        if (hp < hp0) { dmg_all += hp0 - hp; if (boss_touch) { dmg_boss += hp0 - hp; boss_hits++; } }
         if (level >= 2 && r.t2 < 0) r.t2 = game_t;
         if (level >= 5 && r.t5 < 0) r.t5 = game_t;
         if (level >= 15 && r.t15 < 0) r.t15 = game_t;
@@ -178,6 +251,14 @@ int main(int argc, char **argv) {
     if (argc > 3 && atoi(argv[3]) > 0) { REACT = (int)(atoi(argv[3]) * FPS_MOVE / 1000.0f + 0.5f); if (REACT < 1) REACT = 1; }
     if (argc > 4) { start_min = atoi(argv[4]); if (start_min < 0) start_min = 0; if (start_min > 30) start_min = 30; }
     int only = argc > 5 ? atoi(argv[5]) : 0;
+    if (argc > 6) dodge = atoi(argv[6]) != 0;
+    if (argc > 7 && atoi(argv[7]) > 0) kiter_scare = (float)atoi(argv[7]);
+    if (argc > 8) orbit_pick = atoi(argv[8]) != 0;
+    if (argc > 9) card_mode = atoi(argv[9]);
+    /* SWARM_TRACE: la misma traza que el widget, para comparar al bot con tus partidas
+     * (herramientas\comparar_traza.py) */
+    if (GetEnvironmentVariableW(L"SWARM_TRACE", trace_path, MAX_PATH) >= MAX_PATH) trace_path[0] = 0;
+    if (!dodge) printf("los bots NO esquivan la linea de la embestida\n");
     printf("reaccion del bot: %d ms\n", (int)(REACT * 1000.0f / FPS_MOVE + 0.5f));
     if (start_min) printf("empieza en el min %d (como SWARM_START)\n", start_min);
     static const char *NAMES[N_ATTACKS] = { "disparo", "aura", "orbita", "onda" };
@@ -212,6 +293,9 @@ int main(int argc, char **argv) {
         char m[8];
         mmss(m, pct(all_end, na, 0.5f, &g));
         printf("mediana total: %s   (%d partidas; corte a los %d min)\n", m, na, (int)MAX_T / 60);
+        printf("jefe: %.1f golpes por minuto con jefe en juego; %.0f%% del dano recibido\n",
+               boss_time > 0 ? boss_hits * 60 / boss_time : 0, dmg_all > 0 ? 100 * dmg_boss / dmg_all : 0);
+        boss_time = dmg_all = dmg_boss = 0; boss_hits = 0;
         if (bot_mode == BOT_PLAYER) {   /* ritmo de las tarjetas */
             printf("\ntarjetas (bot jugador, todos los inicios): segundo en que sale (mediana) y espera desde la anterior\n");
             float prev = 0;
