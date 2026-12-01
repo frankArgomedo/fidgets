@@ -609,28 +609,23 @@ desde el nivel 2).
 
 ## Por decidir
 
-- Confirmar con `llenado.ps1` que el nombre más largo («Velocidad», «Fire rate») cabe
-  en la tarjeta y los márgenes de cada estado, en los dos idiomas.
-- Probado (1 partida, 5:28, «en general es más divertido»): la línea de puntos del jefe
-  se ve a tiempo y la estampida se lee («me metí por el hueco»).
-- Probado: el jefe que te alcanza embistiendo funciona («me podía librar un poco de la
-  presión por un momento, pero no quedaba lejos»).
-- Probado: el muro largo funciona («el hueco queda algo más libre; sí alcanzo a
-  rodearlo pero demora bastante más, considero que está bien; se sigue leyendo bien»).
-  Quedan tres respuestas que cuestan distinto: el hueco, romperlo o rodearlo.
-- Probado: la estampida en doble fila «se ve bien».
-- **La recta final no cierra si arrastras al grupo** (desde el min 10 con la build de
-  esquivar: 17:09, «me mataron»; «apretaba un poco más al inicio que cuando me
-  mataron», «tenía un grupo grande siguiéndome además de un par de jefes»). El bot que
-  arrastra al grupo lo reproduce: 5–7,5 min tras el techo. Causas: el tope de 54
-  enemigos lo ocupa el grupo que te sigue (no aparecen nuevos por delante) y el daño
-  deja de subir en ×2 (min ~14), por debajo de la regeneración. Arreglado, medido con
-  ese bot: la cola del grupo reaparece delante y el daño sube sin tope en la recta
-  final (ver «Simulación»). Probado desde el min 10 (disparo, aura, onda, daño, cadencia,
-  velocidad y vida): 15:26, 5:26 tras el techo (antes 7:09); «sí me llegaban enemigos
-  por delante», «no noté nada de que desaparezcan», «el final lo siento como un cierre,
-  no un corte de golpe». Más largo que lo que predice el bot (2:12–2:42): falta ver con
-  más partidas si es la build (con daño), la práctica o el arreglo que se queda corto.
+- **Llenado y consumo: revisados** (2026-12-01). `llenado.ps1 swarm` pasa en todos los
+  estados y en los dos idiomas (inicio, jugando, en pausa, tarjetas de mejora,
+  resultado); los nombres más largos («Velocidad», «Fire rate», «Cadencia») caben en la
+  tarjeta con unos px de sobra. El mundo (enemigos, gemas, ataques) se dibujaba hasta el
+  borde de la celda: ahora se recorta al margen con `gfx_clip` (nuevo en la base); la
+  barra de vida quedaba 1 px dentro del margen. `consumo.ps1 swarm`: 107 KB, 1,80 MB,
+  0 ms en reposo, ~0,3–0,4 ms por frame (con la pantalla llena). La traza
+  (`SWARM_TRACE`) reserva su memoria solo si está activa (como arreglos fijos sumaba
+  ~0,6 MB siempre).
+- **Dificultad: cerrada** (2026-12-01, «la dificultad ya está bien»). Formaciones, jefe
+  con embestida doble, curvas continuas y reciclaje de la cola probados en partidas
+  reales (ver cada sección). Con el bot calibrado con tus trazas: una partida normal
+  ~4:10, una muy buena (tarjetas al azar) ~8:50 y quien arrastra al grupo con buena
+  build ~12:15, con ~2:20–3 min tras completar la build (tú: 3:21, 3:52 y 1:04). Que la
+  muy buena quede bajo los ~10 min se acepta. El problema de que la recta final no
+  cerraba al arrastrar al grupo (5–7 min tras el techo) quedó resuelto con el reciclaje
+  de la cola y el daño sin tope.
 - **Tipos de jefe** (para después): cada tipo con otro comportamiento y otra forma
   (segunda señal, no solo color), la misma dificultad (la del reloj) y desbloqueados con
   el tiempo como las formaciones. Sin niveles de dificultad por jefe (habría que leerlos

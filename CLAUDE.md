@@ -125,6 +125,8 @@ velocidad que va a récord: `cube`, `typing`), *juego* (`dot`, puzles) u *otro*.
 
 - Sin panel de fondo por defecto: `gfx_clear_hit()` deja el fondo invisible pero
   agarrable con cualquier opacidad. Los píxeles con alfa final 0 dejan pasar el clic.
+- Un área de juego que se desplaza (lo que entra desde fuera) se recorta al margen con
+  `gfx_clip`, para que no lo pise; el marcador va encima, sin recorte.
 - Texto siempre con `| TEXT_SHADOW`. `TEXT_MONO` = Consolas. Un aviso que puede no
   caber a lo ancho (p.ej. los comunes de la base en un widget de 160 px) se dibuja con
   `gfx_text_wrap`, que lo parte en dos líneas en « · ».

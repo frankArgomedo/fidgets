@@ -258,6 +258,7 @@ int main(int argc, char **argv) {
     /* SWARM_TRACE: la misma traza que el widget, para comparar al bot con tus partidas
      * (herramientas\comparar_traza.py) */
     if (GetEnvironmentVariableW(L"SWARM_TRACE", trace_path, MAX_PATH) >= MAX_PATH) trace_path[0] = 0;
+    trace_init();
     if (!dodge) printf("los bots NO esquivan la linea de la embestida\n");
     printf("reaccion del bot: %d ms\n", (int)(REACT * 1000.0f / FPS_MOVE + 0.5f));
     if (start_min) printf("empieza en el min %d (como SWARM_START)\n", start_min);

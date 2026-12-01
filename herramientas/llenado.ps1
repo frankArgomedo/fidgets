@@ -47,6 +47,20 @@ $casos += , @("dot", "", "", "click:80,68 tick:300", "dot jugando", $false, "")
 $casos += , @("dot", "", "", "click:80,68 tick:300 hide show", "dot en pausa", $false, "")
 $casos += , @("dot", "", "", "click:80,68 tick:6000", "dot resultado", $false, "")
 $casos += , @("dot", "", "[dot]`r`nbest=99", "click:80,68 tick:6000", "dot resultado sin record", $false, "")
+# swarm: el area de juego llena la celda dentro del margen (el mundo se recorta ahi);
+# todos sus estados persistentes forman un grupo. El 8.o campo (opcional) es una
+# variable de entorno del caso: las tarjetas de mejora salen al empezar en el min 1
+# (SWARM_START, perilla del prototipo: al quitarla, cargar un estado guardado)
+$casos += , @("swarm", "", "", "", "swarm elige tu ataque (sin teclado)", $false, "swarm")
+$casos += , @("swarm", "", "", "focus", "swarm elige tu ataque", $false, "swarm")
+$casos += , @("swarm", "", "", "focus key:02 tick:3000", "swarm jugando", $false, "swarm")
+$casos += , @("swarm", "", "", "focus key:02 tick:3000 blur", "swarm en pausa", $false, "swarm")
+$casos += , @("swarm", "", "", "focus key:02", "swarm tarjetas de mejora", $false, "swarm", "SWARM_START=1")
+$casos += , @("swarm", "", "", "focus key:02 key:02 key:02", "swarm tarjetas de mejora (pasivas)", $false, "swarm", "SWARM_START=2")
+# hasta morir quieto: cada tanto elige la primera tarjeta (las mejoras paran el reloj)
+$morir = "focus key:02 " + ((1..60 | ForEach-Object { "tick:5000 key:02" }) -join " ")
+$casos += , @("swarm", "", "", $morir, "swarm resultado", $false, "swarm")
+$casos += , @("swarm", "", "[swarm]`r`nbest=9999", $morir, "swarm resultado sin record", $false, "swarm")
 
 $fallos = 0
 $grupos = [ordered]@{}
@@ -57,7 +71,10 @@ foreach ($c0 in $casos) { foreach ($lang in "es", "en") {
   $exe = Join-Path $root "bin\$($c[0]).exe"
   "$($c[2])" | Set-Content "$tmp\p.ini" -Encoding Unicode
   $env:FIDGETS_INI = "$tmp\p.ini"; $env:FIDGETS_SNAPSHOT = "$tmp\f.bsnp"; $env:FIDGETS_EVENTS = $c[3]
+  $var = if ($c0.Count -gt 7) { $c0[7] -split "=", 2 } else { $null }
+  if ($var) { Set-Item "Env:$($var[0])" $var[1] }
   if ($c[1]) { Start-Process $exe -ArgumentList $c[1] -Wait } else { Start-Process $exe -Wait }
+  if ($var) { Remove-Item "Env:$($var[0])" }
   $d = [IO.File]::ReadAllBytes("$tmp\f.bsnp"); $w = [BitConverter]::ToInt32($d, 4); $h = [BitConverter]::ToInt32($d, 8)
   $x0 = $w; $y0 = $h; $x1 = -1; $y1 = -1
   for ($y = 0; $y -lt $h; $y++) { $row = 12 + $y * $w * 4; for ($x = 0; $x -lt $w; $x++) {

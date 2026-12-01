@@ -361,15 +361,31 @@ static void log_run(void) {
 typedef struct { short t, x, y, hp, cx, cy, bx, by; unsigned char keys, n30, n60, n120, gap, bph; } TraceRow;
 typedef struct { short t, x, y; unsigned char type, bph, straight; } TraceHit;
 static wchar_t trace_path[MAX_PATH];
-static TraceRow tr_row[TR_MAX];
-static TraceHit tr_hit[2000];
+/* se reservan solo con SWARM_TRACE (trace_init): como arreglos fijos sumaban ~0,6 MB de
+ * memoria privada aunque no se usaran */
+static TraceRow *tr_row;
+static TraceHit *tr_hit;
 /* eventos al frame: cada cambio de teclas y cada cambio de fase del jefe (con la
  * dirección de su embestida), para medir reacción y giros con precisión de ~22 ms */
 #define TR_EV_MAX 16000
 typedef struct { int ms; short x, y, bx, by, dx, dy; unsigned char kind, val; } TraceEv;
-static TraceEv tr_ev[TR_EV_MAX];
+static TraceEv *tr_ev;
+static char *tr_buf;   /* para escribir el archivo */
+#define TR_BUF 65536
 static unsigned char tr_bph_last[MAXE];
 static short tr_clamp(float v);
+
+/* una vez, al abrir: sin SWARM_TRACE (o si no hay memoria) no graba nada */
+static void trace_init(void) {
+    if (!trace_path[0]) return;
+    size_t n = sizeof(TraceRow) * TR_MAX + sizeof(TraceHit) * 2000 + sizeof(TraceEv) * TR_EV_MAX + TR_BUF;
+    char *p = VirtualAlloc(NULL, n, MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE);
+    if (!p) { trace_path[0] = 0; return; }
+    tr_row = (TraceRow *)p; p += sizeof(TraceRow) * TR_MAX;
+    tr_hit = (TraceHit *)p; p += sizeof(TraceHit) * 2000;
+    tr_ev = (TraceEv *)p; p += sizeof(TraceEv) * TR_EV_MAX;
+    tr_buf = p;
+}
 
 static void trace_events(void) {
     if (!trace_path[0]) return;
@@ -433,7 +449,7 @@ static void trace_write(void) {
     if (!trace_path[0]) return;
     HANDLE f = CreateFileW(trace_path, FILE_APPEND_DATA, FILE_SHARE_READ, NULL, OPEN_ALWAYS, 0, NULL);
     if (f == INVALID_HANDLE_VALUE) return;
-    static char b[65536];
+    char *b = tr_buf;
     int n = 0; DWORD wr;
     #define TR_FLUSH() do { if (n > 65000) { WriteFile(f, b, (DWORD)n, &wr, NULL); n = 0; } } while (0)
     n += wsprintfA(b + n, "# partida inicio=%d desde_min=%d segundos=%d nivel=%d techo=%d\r\n",
@@ -815,7 +831,7 @@ static void draw_enemy(const Enemy *e) {
 static void boss_arrow(void) {
     for (int i = 0; i < MAXE; i++) if (en[i].alive && en[i].type == EN_BOSS) {
         float x = sx(en[i].x), y = sy(en[i].y), h = EN_SIZE[EN_BOSS] / 2;
-        if (x > -h && x < W + h && y > -h && y < H + h) continue;   /* se ve: sin flecha */
+        if (x > MARGIN - h && x < W - MARGIN + h && y > MARGIN - h && y < H - MARGIN + h) continue;   /* se ve: sin flecha */
         float a = atan2f(y - H / 2.0f, x - W / 2.0f), ca = cosf(a), sa = sinf(a);
         float lim = MARGIN + 6, kx = (W / 2.0f - lim) / (fabsf(ca) + 1e-4f), ky = (H / 2.0f - lim) / (fabsf(sa) + 1e-4f);
         float k = kx < ky ? kx : ky;
@@ -901,6 +917,9 @@ static void draw(void) {
     }
 
     faded = state == CARDS || paused;
+    /* el mundo se ve por una ventana que respeta el margen: lo que entra desde fuera
+     * aparece en su borde, no en el de la celda */
+    gfx_clip(MARGIN, MARGIN, W - 2 * MARGIN, H - 2 * MARGIN);
     /* rejilla tenue: decorativa, para que se note el movimiento */
     int g = 24, ox = (int)floorf(px) % g, oy = (int)floorf(py) % g;
     if (ox < 0) ox += g;
@@ -940,10 +959,12 @@ static void draw(void) {
     boss_arrow();
     form_arrow();
 
+    gfx_clip(0, 0, 0, 0);
+
     /* marcador: tiempo, vida y experiencia */
     fmt_time(buf, (int)game_t);
     gfx_text(MARGIN + 1, MARGIN - 1, buf, theme->text, 14, ALIGN_LEFT | TEXT_SHADOW);
-    int bw = 54, bx = W - MARGIN - bw, by = MARGIN + 5;
+    int bw = 54, bx = W - MARGIN - 1 - bw, by = MARGIN + 5;   /* su borde (1 px) queda dentro del margen */
     gfx_round_rect(bx - 1, by - 1, bw + 2, 8, 4, theme->surface);   /* borde oscuro: se ve en fondo claro */
     int fw = (int)(bw * (hp > 0 ? hp : 0) / hp_max());
     if (fw > 0) gfx_round_rect(bx, by, fw, 6, 3, theme->text);
@@ -1007,6 +1028,7 @@ static void init(void) {
     if (GetEnvironmentVariableW(L"SWARM_FILL", v, 8) > 0) fill = 1;
     if (GetEnvironmentVariableW(L"SWARM_LOG", log_path, MAX_PATH) >= MAX_PATH) log_path[0] = 0;
     if (GetEnvironmentVariableW(L"SWARM_TRACE", trace_path, MAX_PATH) >= MAX_PATH) trace_path[0] = 0;
+    trace_init();
     if (GetEnvironmentVariableW(L"SWARM_START", v, 8) > 0)
         for (int i = 0; v[i] >= L'0' && v[i] <= L'9' && start_min < 30; i++) start_min = start_min * 10 + (v[i] - L'0');
     if (start_min > 30) start_min = 30;

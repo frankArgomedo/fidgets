@@ -266,12 +266,27 @@ void gfx_clear_hit(void) {
     gfx_clear(RGBA(0, 0, 0, a));
 }
 
+/* límite de las figuras, en píxeles físicos (ver gfx_clip) */
+static int clip_x0, clip_y0, clip_x1 = 1 << 30, clip_y1 = 1 << 30;
+
+void gfx_clip(int x, int y, int w, int h) {
+    if (w <= 0 || h <= 0) { clip_x0 = clip_y0 = 0; clip_x1 = clip_y1 = 1 << 30; return; }
+    clip_x0 = x * S; clip_y0 = y * S; clip_x1 = (x + w) * S; clip_y1 = (y + h) * S;
+}
+
+/* recorta [x0,x1) x [y0,y1) al buffer y al límite */
+static void clip_box(int *x0, int *y0, int *x1, int *y1) {
+    int lx = clip_x0 > 0 ? clip_x0 : 0, ly = clip_y0 > 0 ? clip_y0 : 0;
+    int hx = clip_x1 < PW ? clip_x1 : PW, hy = clip_y1 < PH ? clip_y1 : PH;
+    if (*x0 < lx) *x0 = lx;
+    if (*y0 < ly) *y0 = ly;
+    if (*x1 > hx) *x1 = hx;
+    if (*y1 > hy) *y1 = hy;
+}
+
 void gfx_rect(int x, int y, int w, int h, Color c) {
     int x0 = x * S, y0 = y * S, x1 = (x + w) * S, y1 = (y + h) * S;
-    if (x0 < 0) x0 = 0;
-    if (y0 < 0) y0 = 0;
-    if (x1 > PW) x1 = PW;
-    if (y1 > PH) y1 = PH;
+    clip_box(&x0, &y0, &x1, &y1);
     uint32_t p = premul(c, 255);
     for (int j = y0; j < y1; j++)
         for (int i = x0; i < x1; i++) blend(&px[j * PW + i], p);
@@ -280,10 +295,7 @@ void gfx_rect(int x, int y, int w, int h, Color c) {
 /* Rectangulo con esquinas redondeadas y borde suavizado (antialias). */
 static void shape(float fx0, float fy0, float fx1, float fy1, float r, Color c) {
     int x0 = (int)fx0, y0 = (int)fy0, x1 = (int)(fx1 + 1), y1 = (int)(fy1 + 1);
-    if (x0 < 0) x0 = 0;
-    if (y0 < 0) y0 = 0;
-    if (x1 > PW) x1 = PW;
-    if (y1 > PH) y1 = PH;
+    clip_box(&x0, &y0, &x1, &y1);
     float ix0 = fx0 + r, iy0 = fy0 + r, ix1 = fx1 - r, iy1 = fy1 - r;
     for (int j = y0; j < y1; j++) {
         float py = j + 0.5f;
@@ -340,10 +352,7 @@ void gfx_poly(const float *xy, int n, Color c) {
         nd[i] = nx[i] * p[2 * i] + ny[i] * p[2 * i + 1];
     }
     int x0 = (int)minx, y0 = (int)miny, x1 = (int)maxx + 1, y1 = (int)maxy + 1;
-    if (x0 < 0) x0 = 0;
-    if (y0 < 0) y0 = 0;
-    if (x1 > PW) x1 = PW;
-    if (y1 > PH) y1 = PH;
+    clip_box(&x0, &y0, &x1, &y1);
     for (int j = y0; j < y1; j++) {
         float fy = j + 0.5f;
         for (int i = x0; i < x1; i++) {
@@ -454,6 +463,7 @@ int gfx_text_wrap(int x, int y, const wchar_t *s, Color c, int size, int align) 
 static void render(void) {
     double t = measuring ? now_seconds() : 0;
     dirty = 0;
+    gfx_clip(0, 0, 0, 0);
     if (D->on_draw) D->on_draw();
     unsigned a = (unsigned)opacity * 255 / 100;
     if (dim && !hover) a = a * 2 / 5;
@@ -936,6 +946,7 @@ static int run_snapshot(const wchar_t *file) {
     fps = D->fps;
     if (D->on_init) D->on_init();
     if (GetEnvironmentVariableW(L"FIDGETS_EVENTS", ev, 4096) > 0) run_events(ev);
+    gfx_clip(0, 0, 0, 0);
     if (D->on_draw) D->on_draw();
     HANDLE f = CreateFileW(file, GENERIC_WRITE, 0, NULL, CREATE_ALWAYS, 0, NULL);
     if (f == INVALID_HANDLE_VALUE) return 1;

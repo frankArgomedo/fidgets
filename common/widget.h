@@ -168,6 +168,10 @@ void gfx_clear(Color c);
 /* fondo invisible que igual recibe clics (para arrastrar sin panel visible),
  * aun con la opacidad más baja */
 void gfx_clear_hit(void);
+/* Limita las figuras (rectángulos, círculos, polígonos; no el texto) a ese rectángulo,
+ * p.ej. un área de juego que no debe pisar el margen. w <= 0 lo quita; cada frame
+ * empieza sin límite. */
+void gfx_clip(int x, int y, int w, int h);
 void gfx_rect(int x, int y, int w, int h, Color c);
 void gfx_round_rect(int x, int y, int w, int h, int r, Color c);
 void gfx_circle(float cx, float cy, float r, Color c);
