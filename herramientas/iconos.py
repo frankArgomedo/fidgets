@@ -26,6 +26,10 @@ ERROR = (235, 80, 80, 255)
 OK = (50, 195, 170, 255)
 # colores del juego del cubo (widgets/cube/cube.c, FACE_COL)
 FACES = [(255, 255, 255), (255, 0, 0), (0, 255, 0), (255, 255, 0), (255, 144, 0), (0, 0, 255)]
+# colores del juego de swarm (widgets/swarm/swarm.c, COL_…)
+SW_ENEMY = (235, 85, 85, 255)
+SW_GEM = (50, 195, 170, 255)
+SW_ATTACK = (140, 190, 255, 255)
 
 
 def base():
@@ -67,6 +71,26 @@ def typing():
     return im
 
 
+def swarm():
+    # tú en el centro con tu aura, enemigos (triángulos) que te rodean y una gema
+    import math
+    im, d = base()
+    c = 512
+    d.ellipse((c - 215, c - 215, c + 215, c + 215), outline=SW_ATTACK, width=34)
+    d.ellipse((c - 90, c - 90, c + 90, c + 90), fill=TEXT)
+    for ang in (205, 285, 20, 120):
+        a = math.radians(ang)
+        x, y = c + math.cos(a) * 345, c + math.sin(a) * 345
+        ux, uy = -math.cos(a), -math.sin(a)   # apunta hacia ti
+        d.polygon([(x + ux * 95, y + uy * 95),
+                   (x - ux * 55 - uy * 75, y - uy * 55 + ux * 75),
+                   (x - ux * 55 + uy * 75, y - uy * 55 - ux * 75)], fill=SW_ENEMY)
+    g = math.radians(65)
+    gx, gy = c + math.cos(g) * 340, c + math.sin(g) * 340
+    d.polygon([(gx, gy - 70), (gx + 70, gy), (gx, gy + 70), (gx - 70, gy)], fill=SW_GEM)
+    return im
+
+
 def png(im, size):
     small = im.resize((size, size), Image.LANCZOS)
     # paleta de 32 colores con alfa: ~4 KB por .ico (cuenta para el tope del .exe) y
@@ -88,5 +112,5 @@ def write_ico(path, im):
     print(f"{path.relative_to(ROOT)}  {(len(out) + sum(map(len, blobs))) / 1024:.1f} KB")
 
 
-for name, draw in (("cube", cube), ("dot", dot), ("typing", typing)):
+for name, draw in (("cube", cube), ("dot", dot), ("typing", typing), ("swarm", swarm)):
     write_ico(ROOT / "widgets" / name / "icon.ico", draw())

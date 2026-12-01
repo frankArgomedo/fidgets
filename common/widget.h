@@ -36,6 +36,7 @@
  *   up:17,24    soltar esas teclas (para las que se mantienen pulsadas)
  *   click:80,68 clic (bajar y subir) en x,y       tick:500         ms simulados
  *   hide / show / focus / blur                    lang:es | lang:en
+ *   close       llama a on_close(1), como al cerrar (p.ej. para guardar una partida)
  * En text: \s espacio, \b retroceso, \t Tab, \n Enter; cada carácter avanza 100 ms
  * el reloj (now_seconds usa un reloj simulado en este modo) y da el foco si no lo
  * tenía. FIDGETS_SEED=n fija el azar.
@@ -159,6 +160,13 @@ int  cfg_get_range(const wchar_t *key, int def, int min, int max);       /* def 
 int  cfg_get_choice(const wchar_t *key, int def, const int *vals, int n); /* def si no es uno de vals */
 void cfg_set_int(const wchar_t *key, int value);
 void cfg_delete_prefix(const wchar_t *prefix);   /* borra las claves que empiezan con prefix */
+/* Partida a medias (ver «Cerrar» en CLAUDE.md): un bloque de datos en
+ * %APPDATA%\fidgets\<name>.sav, junto al .ini (FIDGETS_INI también lo mueve).
+ * widget_save lo escribe entero (n = 0 lo borra); widget_load lo lee una sola vez:
+ * devuelve 1 si había uno con esa versión y ese tamaño, intacto, y lo borra (así
+ * matar el proceso no deja volver atrás). Subir la versión al cambiar el contenido. */
+void widget_save(int version, const void *data, int n);
+int  widget_load(int version, void *data, int n);
 /* lo mismo para la sección de otro widget del mismo programa */
 int  cfg_get_int_in(const wchar_t *section, const wchar_t *key, int def);
 void cfg_set_int_in(const wchar_t *section, const wchar_t *key, int value);

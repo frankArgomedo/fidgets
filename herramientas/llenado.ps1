@@ -50,13 +50,17 @@ $casos += , @("dot", "", "[dot]`r`nbest=99", "click:80,68 tick:6000", "dot resul
 # swarm: el area de juego llena la celda dentro del margen (el mundo se recorta ahi);
 # todos sus estados persistentes forman un grupo. El 8.o campo (opcional) es una
 # variable de entorno del caso: las tarjetas de mejora salen al empezar en el min 1
-# (SWARM_START, perilla del prototipo: al quitarla, cargar un estado guardado)
+# (SWARM_START, perilla del prototipo: al quitarla, cargar un estado guardado).
+# El 9.o campo (opcional) es un guion previo que se corre antes, con el mismo .ini:
+# p.ej. jugar y cerrar ("close") para que el caso abra la partida guardada.
 $casos += , @("swarm", "", "", "", "swarm elige tu ataque (sin teclado)", $false, "swarm")
 $casos += , @("swarm", "", "", "focus", "swarm elige tu ataque", $false, "swarm")
 $casos += , @("swarm", "", "", "focus key:02 tick:3000", "swarm jugando", $false, "swarm")
 $casos += , @("swarm", "", "", "focus key:02 tick:3000 blur", "swarm en pausa", $false, "swarm")
 $casos += , @("swarm", "", "", "focus key:02", "swarm tarjetas de mejora", $false, "swarm", "SWARM_START=1")
 $casos += , @("swarm", "", "", "focus key:02 key:02 key:02", "swarm tarjetas de mejora (pasivas)", $false, "swarm", "SWARM_START=2")
+$casos += , @("swarm", "", "", "", "swarm reabierto en pausa", $false, "swarm", "", "focus key:02 tick:20000 close")
+$casos += , @("swarm", "", "", "", "swarm reabierto en las tarjetas", $false, "swarm", "", "focus key:02 tick:20000 key:02 tick:20000 close")
 # hasta morir quieto: cada tanto elige la primera tarjeta (las mejoras paran el reloj)
 $morir = "focus key:02 " + ((1..60 | ForEach-Object { "tick:5000 key:02" }) -join " ")
 $casos += , @("swarm", "", "", $morir, "swarm resultado", $false, "swarm")
@@ -71,8 +75,14 @@ foreach ($c0 in $casos) { foreach ($lang in "es", "en") {
   $exe = Join-Path $root "bin\$($c[0]).exe"
   "$($c[2])" | Set-Content "$tmp\p.ini" -Encoding Unicode
   $env:FIDGETS_INI = "$tmp\p.ini"; $env:FIDGETS_SNAPSHOT = "$tmp\f.bsnp"; $env:FIDGETS_EVENTS = $c[3]
-  $var = if ($c0.Count -gt 7) { $c0[7] -split "=", 2 } else { $null }
+  $var = if ($c0.Count -gt 7 -and $c0[7]) { $c0[7] -split "=", 2 } else { $null }
   if ($var) { Set-Item "Env:$($var[0])" $var[1] }
+  Remove-Item "$tmp\*.sav" -ErrorAction SilentlyContinue   # partidas guardadas de otro caso
+  if ($c0.Count -gt 8) {
+    $env:FIDGETS_EVENTS = $c0[8]; $env:FIDGETS_SNAPSHOT = "$tmp\previo.bsnp"
+    Start-Process $exe -Wait
+    $env:FIDGETS_EVENTS = $c[3]; $env:FIDGETS_SNAPSHOT = "$tmp.bsnp"
+  }
   if ($c[1]) { Start-Process $exe -ArgumentList $c[1] -Wait } else { Start-Process $exe -Wait }
   if ($var) { Remove-Item "Env:$($var[0])" }
   $d = [IO.File]::ReadAllBytes("$tmp\f.bsnp"); $w = [BitConverter]::ToInt32($d, 4); $h = [BitConverter]::ToInt32($d, 8)

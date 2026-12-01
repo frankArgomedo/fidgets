@@ -43,7 +43,10 @@ Para volver a empezar de cero en esa misma consola: `Remove-Item Env:SWARM_START
 - Récord: el tiempo sobrevivido, contando solo el tiempo de juego (`now_seconds()`,
   sumando solo mientras corre, sin las pausas).
 - Al cerrar se guarda la partida y al reabrir queda en «en pausa · clic para seguir»
-  (regla «Cerrar»: una partida dura más de un minuto).
+  (regla «Cerrar»: una partida dura más de un minuto). Importa porque se cierra fácil
+  sin querer: clic central, Ctrl+Alt+Q o apagar la PC. Si se cierra en las tarjetas,
+  vuelve con las mismas tarjetas. La partida guardada se borra al leerla: matar el
+  proceso después de un error no deja volver atrás. Hecho (2026-12-01).
 
 ### Sin progreso permanente
 Cada partida empieza de cero. Dentro de la partida subes de nivel; al terminar, todo se
@@ -54,8 +57,12 @@ reinicia. Así los récords son comparables («Justo»).
   alternativa. Moverse = mantener la tecla (`on_key` recibe pulsar y soltar).
 - Juego que avanza solo y se juega con el teclado: se pausa al perder el foco
   («en pausa · clic para seguir»).
-- Esc no hace nada: no hay nada que cancelar, y terminar la partida con una tecla que
-  se pulsa sin querer iría contra «Justo».
+- Esc pausa (también en las tarjetas). Nunca termina la partida: es una tecla que se
+  pulsa sin querer («Justo»).
+- En la pausa (Esc, foco, ocultar o al reabrir), debajo del aviso, un botón «nueva
+  partida»: el primer clic lo cambia a «¿seguro? clic otra vez» y el segundo vuelve a
+  elegir ataque, sin récord; Esc lo cancela y un clic en otra parte sigue jugando. Es la forma de
+  empezar de cero ahora que cerrar guarda la partida (2026-12-01).
 
 ### Cámara y mapa
 Cámara sobre el personaje y mapa infinito (lo que define al género: siempre se puede
@@ -609,6 +616,10 @@ desde el nivel 2).
 
 ## Por decidir
 
+- **Ficha e ícono: hechos** (2026-12-01). La ficha está al inicio de `swarm.c`; el
+  ícono (tú con tu aura, cuatro enemigos que te apuntan y una gema) lo dibuja
+  `herramientas/iconos.py`. Con el ícono el .exe pesa 116,5 KB (tope 128). Sigue como
+  prototipo: faltan los README, el CHANGELOG y quitar las perillas.
 - **Llenado y consumo: revisados** (2026-12-01). `llenado.ps1 swarm` pasa en todos los
   estados y en los dos idiomas (inicio, jugando, en pausa, tarjetas de mejora,
   resultado); los nombres más largos («Velocidad», «Fire rate», «Cadencia») caben en la
@@ -633,9 +644,12 @@ desde el nivel 2).
   ~1 s antes.
 
 ## Lo que necesita la base
-- **Guardar un bloque de estado** (binario o hex) para la partida a medias; al leerlo,
-  validarlo y, si viene mal, descartarlo y empezar una partida nueva. Le serviría a
-  cualquier juego largo.
+- **Guardar un bloque de estado: hecho** (2026-12-01). `widget_save` / `widget_load`
+  escriben y leen `%APPDATA%\fidgets\<name>.sav` (junto al .ini) con versión, tamaño y
+  suma; uno que no coincide se descarta y swarm empieza de cero. swarm además revisa
+  tipos e índices. Cerrar sesión o apagar la PC (`WM_ENDSESSION`) ahora también pasa
+  por `on_close`. En modo foto, el evento `close` llama a `on_close` (así `llenado.ps1`
+  prueba la partida reabierta).
 
 ## Encaje con los principios
 - **Discreto:** todo se mueve solo mientras juegas; en reposo y en pausa, quieto; sin

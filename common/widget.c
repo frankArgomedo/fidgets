@@ -143,6 +143,55 @@ static void find_ini(void) {
     lstrcatW(ini_path, L".ini");
 }
 
+/* Partida a medias: <carpeta del .ini>\<name>.sav = "FSAV", versión, tamaño, suma, datos.
+ * Se escribe en un .tmp y se reemplaza, para no dejar uno a medias (p.ej. al apagar). */
+static void sav_path(wchar_t *p, const wchar_t *ext) {
+    lstrcpyW(p, ini_path);
+    wchar_t *dir = p;
+    for (wchar_t *q = p; *q; q++) if (*q == L'\\' || *q == L'/') dir = q + 1;
+    *dir = 0;
+    lstrcatW(p, D->name);
+    lstrcatW(p, ext);
+}
+
+static uint32_t sav_sum(const unsigned char *d, int n) {   /* FNV-1a */
+    uint32_t h = 2166136261u;
+    for (int i = 0; i < n; i++) h = (h ^ d[i]) * 16777619u;
+    return h;
+}
+
+void widget_save(int version, const void *data, int n) {
+    wchar_t p[MAX_PATH + 16], t[MAX_PATH + 16];
+    sav_path(p, L".sav");
+    if (n <= 0) { DeleteFileW(p); return; }
+    sav_path(t, L".sav.tmp");
+    HANDLE f = CreateFileW(t, GENERIC_WRITE, 0, NULL, CREATE_ALWAYS, 0, NULL);
+    if (f == INVALID_HANDLE_VALUE) return;
+    uint32_t hdr[4] = { 0x56415346, (uint32_t)version, (uint32_t)n, sav_sum(data, n) };   /* "FSAV" */
+    DWORD wr, wr2;
+    int ok = WriteFile(f, hdr, sizeof hdr, &wr, NULL) && WriteFile(f, data, (DWORD)n, &wr2, NULL)
+             && wr == sizeof hdr && wr2 == (DWORD)n;
+    CloseHandle(f);
+    if (!ok || !MoveFileExW(t, p, MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH)) DeleteFileW(t);
+}
+
+int widget_load(int version, void *data, int n) {
+    wchar_t p[MAX_PATH + 16];
+    sav_path(p, L".sav");
+    HANDLE f = CreateFileW(p, GENERIC_READ, 0, NULL, OPEN_EXISTING, 0, NULL);
+    if (f == INVALID_HANDLE_VALUE) return 0;
+    uint32_t hdr[4];
+    DWORD rd, rd2;
+    int ok = ReadFile(f, hdr, sizeof hdr, &rd, NULL) && rd == sizeof hdr
+             && hdr[0] == 0x56415346 && hdr[1] == (uint32_t)version && hdr[2] == (uint32_t)n
+             && GetFileSize(f, NULL) == sizeof hdr + (DWORD)n
+             && ReadFile(f, data, (DWORD)n, &rd2, NULL) && rd2 == (DWORD)n
+             && sav_sum(data, n) == hdr[3];
+    CloseHandle(f);
+    DeleteFileW(p);
+    return ok;
+}
+
 /* ---------------------------------------------------------------- tema */
 
 static const Theme default_theme = {
@@ -813,6 +862,9 @@ static LRESULT CALLBACK wndproc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
     case WM_EXITSIZEMOVE:
         save_state();
         return 0;
+    case WM_ENDSESSION:   /* apagar o cerrar sesión: el proceso termina sin WM_DESTROY */
+        if (wp) DestroyWindow(h);
+        return 0;
     case WM_DESTROY:
         WTSUnRegisterSessionNotification(h);
         if (measuring) write_measure();
@@ -926,6 +978,9 @@ static void run_events(const wchar_t *p) {
             p += 4; hidden = 1; update_usable();
         } else if (starts(p, L"show")) {
             p += 4; hidden = 0; update_usable();
+        } else if (starts(p, L"close")) {
+            p += 5;
+            if (D->on_close) D->on_close(1);
         } else if (starts(p, L"focus")) {
             p += 5; snap_focus(1);
         } else if (starts(p, L"blur")) {

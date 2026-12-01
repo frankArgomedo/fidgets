@@ -80,7 +80,9 @@ velocidad que va a récord: `cube`, `typing`), *juego* (`dot`, puzles) u *otro*.
   - Medición: se cancela sin penalizar; vuelve a como estaba antes de empezar y no
     guarda nada.
   - Juego: se pausa; al volver muestra «en pausa · clic para seguir» y solo sigue con
-    ese clic.
+    ese clic. Si la partida es larga (se guarda al cerrar), la pausa ofrece además un
+    botón «nueva partida» que pide un segundo clic («¿seguro? clic otra vez»; Esc lo
+    cancela).
   - Efectos transitorios: saltan a su final.
 - **Foco del teclado** (la base nunca lo roba; se da con un clic):
   - Los widgets que usan el teclado muestran si lo tienen, en cada estado persistente,
@@ -94,7 +96,8 @@ velocidad que va a récord: `cube`, `typing`), *juego* (`dot`, puzles) u *otro*.
   lo trae al frente y lo muestra si estaba oculto.
 - **Cerrar:** ajustes y récords ya están guardados; una medición a medias se pierde;
   un juego a medias se guarda solo si una partida suele durar más de un minuto, y al
-  reabrir queda en «en pausa · clic para seguir».
+  reabrir queda en «en pausa · clic para seguir» (`widget_save` en `on_close`,
+  `widget_load` en `on_init`; la base llama a `on_close` también al apagar la PC).
 - **Tiempo:** medir siempre con `now_seconds()` (no cambia con la hora del sistema);
   un widget que muestre la hora redibuja con `WM_TIMECHANGE`.
 
@@ -114,8 +117,9 @@ velocidad que va a récord: `cube`, `typing`), *juego* (`dot`, puzles) u *otro*.
   (Arrastre y doble clic se programan en la base cuando un widget los necesite.)
 - **Teclado reservado:** Ctrl+Alt+B, Ctrl+Alt+Q, combinaciones con Alt o Win (son de
   Windows; Alt+F4 cierra el widget) y F10. Todo lo demás es libre.
-- **Esc** significa «cancelar lo que está en curso» y nunca otra cosa; NUNCA cierra un
-  widget (se pulsa sin querer).
+- **Esc** significa «cancelar lo que está en curso» o, en un juego que avanza solo,
+  «pausar»; nunca otra cosa. NUNCA cierra un widget ni termina o borra una partida (se
+  pulsa sin querer).
 - `on_key` recibe el scan code físico (independiente de la distribución del teclado);
   las teclas extendidas (flechas, Insert, Supr, Inicio, Fin, RePág/AvPág, Enter
   numérico, Ctrl y Alt derechos) llegan con 0x100 sumado. Para escribir texto,
@@ -357,7 +361,8 @@ Nunca abrir ventanas de prueba sobre la pantalla.
 - **Modo foto:** `FIDGETS_SNAPSHOT=archivo` dibuja sin ventana, guarda el buffer y sale.
   `FIDGETS_EVENTS` es un guion de eventos en orden, p.ej.
   `"click:80,68 tick:2000 hide show key:17 text:hola blur lang:en"` (`text` admite
-  `\b`, `\t`, `\n` para retroceso, Tab y Enter). `FIDGETS_SEED` fija el azar.
+  `\b`, `\t`, `\n` para retroceso, Tab y Enter; `close` llama a `on_close`, p.ej. para
+  guardar una partida). `FIDGETS_SEED` fija el azar.
 - **Llenado:** `.\herramientas\llenado.ps1 [widget] [-Detalle]`: margen en cada estado,
   llenado por grupo de estados y sobrante de 40 px, en cada idioma. Al agregar un
   widget o un estado, agregar sus casos al script.

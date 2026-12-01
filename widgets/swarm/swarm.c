@@ -2,13 +2,55 @@
  * swarm - survivors-like de bolsillo: te mueves con WASD, atacas solo y sobrevives a
  * oleadas que crecen sin fin; al subir de nivel eliges una mejora.
  *
- * PROTOTIPO (paso 2 de ideas/swarm.md): sirve para decidir la celda, las tarjetas y
- * medir el consumo con la pantalla llena. La ficha se escribe al cerrar el diseño;
- * mientras tanto, lo decidido está en ideas/swarm.md. Falta: guardar la partida al
- * cerrar (necesita un bloque de estado en la base), ícono, casos definitivos.
+ * Ficha (ver CLAUDE.md):
+ *   Tipo: juego.
+ *   Requisitos: el jugador en el centro con ~1,5 s para reaccionar al enemigo más
+ *     rápido (75 px/s) desde el borde, o sea ~110 px a cada lado; enemigos de 10–14 px
+ *     (el jefe, 24) que se distinguen por la forma; 3 tarjetas de mejora a la vez con
+ *     ícono, nombre y nivel; al empezar, los 4 ataques; marcador con tiempo, vida y
+ *     experiencia.
+ *   Estados persistentes: elegir ataque (con y sin teclado), jugando, en pausa (con
+ *     «nueva partida» y su «¿seguro? clic otra vez»), tarjetas de mejora, resultado
+ *     (con y sin récord nuevo). Transitorios: destello del enemigo golpeado (100 ms),
+ *     anillo de la onda (300 ms); el parpadeo tras un golpe (0,5 s) solo cambia la
+ *     opacidad del jugador. Con animaciones desactivadas, ninguno se ve.
+ *   Papeles: tiempo del marcador = principal (14 px); «elige tu ataque», la pausa,
+ *     «Mejor», «¡nuevo récord!» y «nueva partida» = secundario (12 px); nombre de la
+ *     tarjeta y número de su tecla = secundario (11 px); tiempo del resultado =
+ *     destacado (40 px); jugador, enemigos, gemas, ataques y avisos = gráfico (detalles
+ *     de 3–24 px); tarjetas (~72x66, las de inicio 111x76), botón de jugar (40 px) y
+ *     «nueva partida» (20 px de alto) = zona para clicar.
+ *   Celda: 240x240. Es la menor con ~110 px del borde al jugador; en 200 quedan ~94 px
+ *     (1,25 s) y «Velocidad» no cabe en la tarjeta; en 280 sobra espacio al empezar y
+ *     los enemigos se ven chicos. El área de juego ocupa toda el área útil (el mundo se
+ *     recorta al margen con gfx_clip); se probó a 100 % y 25 % de opacidad, en fondo
+ *     claro y oscuro.
+ *   Al ocultar / sin foco / al cerrar: al ocultar o sin foco se pausa (Esc también) y
+ *     sigue con un clic; al cerrar (clic central, Ctrl+Alt+Q, apagar la PC) se guarda la
+ *     partida (dura minutos) y al reabrir queda en pausa, o en las mismas tarjetas. La
+ *     partida guardada se borra al leerla.
+ *   Aviso para empezar: «elige tu ataque» sobre las 4 tarjetas («clic: elige tu ataque»
+ *     sin teclado); en el resultado, el botón de jugar.
+ *   Controles: ver HELP.
+ *   Récords: el tiempo sobrevivido más largo («best»); ningún ajuste lo separa. No
+ *     cuentan una partida abandonada («nueva partida») ni una empezada con SWARM_START.
+ *   Claves del .ini: best = mejor tiempo en segundos (0-1000000; 0 = sin récord). La
+ *     partida a medias va aparte, en swarm.sav (widget_save).
+ *   Mensajes: —
+ *   Colores del juego: COL_PLAYER = tú; COL_ENEMY = los enemigos (el jefe, con el
+ *     centro oscuro); COL_GEM = gemas de experiencia y su barra; COL_ATTACK = tus
+ *     ataques y los íconos de las tarjetas. Los avisos (línea de la embestida, flechas
+ *     del jefe y de las formaciones) van en theme->accent.
+ *   Sonido: —
+ *   Origen: mecánicas del género survivors-like (ataque automático, oleadas que crecen,
+ *     elegir una mejora al subir de nivel); nombres, ataques y aspecto propios.
+ *   Excepciones: —
  *
- * Perilla solo del prototipo (variable de entorno; se quita cuando la partida
- * guardada permita cargar estados para las fotos y la medición):
+ * Sigue como PROTOTIPO (widgets/swarm/PROTOTIPO, no se publica): faltan los README, el
+ * CHANGELOG y quitar las perillas de abajo. El diseño y su historia: ideas/swarm.md.
+ *
+ * Perillas solo del prototipo (variables de entorno; se quitan al sacarlo de prototipo,
+ * y las fotos y la medición pasan a cargar una partida guardada):
  *   SWARM_FILL = 1     pantalla llena: enemigos al tope, todos los tipos, tres ataques
  *                      en nivel 3 y el jugador no muere
  *   SWARM_LOG = ruta   al morir, agrega una línea a ese archivo con el ataque inicial,
@@ -39,7 +81,7 @@
 
 enum { T_NONE, T_TITLE, T_BEST, T_NO_RECORD, T_NEW_RECORD, T_PICK, T_CLICK_PICK,
        T_SHOT, T_AURA, T_ORBIT, T_WAVE, T_DMG, T_RATE, T_AREA, T_SPEED, T_MAGNET, T_HEALTH,
-       T_CLEAR, T_CLEAR_YES, T_H_MOVE, T_H_PICK, T_H_RESUME, T_COUNT };
+       T_CLEAR, T_CLEAR_YES, T_NEW_GAME, T_SURE, T_H_MOVE, T_H_PICK, T_H_PAUSE, T_H_RESUME, T_COUNT };
 static const wchar_t *const TXT_ES[T_COUNT] = {
     [T_TITLE] = L"Enjambre",
     [T_BEST] = L"Mejor: %s",
@@ -51,8 +93,10 @@ static const wchar_t *const TXT_ES[T_COUNT] = {
     [T_DMG] = L"Daño", [T_RATE] = L"Cadencia", [T_AREA] = L"Alcance", [T_SPEED] = L"Velocidad",
     [T_MAGNET] = L"Imán", [T_HEALTH] = L"Vida",
     [T_CLEAR] = L"Borrar récord", [T_CLEAR_YES] = L"Sí, borrarlo",
+    [T_NEW_GAME] = L"nueva partida", [T_SURE] = L"¿seguro? clic otra vez",
     [T_H_MOVE] = L"WASD o flechas · moverte",
     [T_H_PICK] = L"Clic o 1–4 · elegir tarjeta",
+    [T_H_PAUSE] = L"Esc · pausa",
     [T_H_RESUME] = L"Clic · seguir tras la pausa",
 };
 static const wchar_t *const TXT_EN[T_COUNT] = {
@@ -65,8 +109,10 @@ static const wchar_t *const TXT_EN[T_COUNT] = {
     [T_DMG] = L"Damage", [T_RATE] = L"Fire rate", [T_AREA] = L"Area", [T_SPEED] = L"Speed",
     [T_MAGNET] = L"Magnet", [T_HEALTH] = L"Health",
     [T_CLEAR] = L"Clear record", [T_CLEAR_YES] = L"Yes, clear it",
+    [T_NEW_GAME] = L"new game", [T_SURE] = L"sure? click again",
     [T_H_MOVE] = L"WASD or arrows · move",
     [T_H_PICK] = L"Click or 1–4 · pick a card",
+    [T_H_PAUSE] = L"Esc · pause",
     [T_H_RESUME] = L"Click · resume after a pause",
 };
 
@@ -154,6 +200,8 @@ static short level_t[64];   /* solo prototipo (SWARM_LOG): segundo de cada subid
 static int tr_n, tr_hits, tr_evs;   /* solo prototipo (SWARM_TRACE): ver trace_sample */
 static float tr_acc;
 static int card_item[4], card_n;
+static int armed;      /* «nueva partida» pulsado una vez: el segundo clic la empieza */
+static int unranked;   /* empezó más adelante (SWARM_START): no va a récord */
 
 static float view_r(void) { return sqrtf((float)(W * W + H * H)) / 2; }   /* centro -> esquina */
 static int cap_visible(void) {   /* 15 % de cobertura con enemigos de 12 px: 54 */
@@ -301,7 +349,8 @@ static void begin(int attack) {
     next_boss = frange(210, 270); next_form = frange(150, 210); last_form = -1; warn_t = 0;
     surge_end = frange(25, 45); calm_end = surge_end + frange(8, 12);
     shot_cd = aura_cd = wave_cd = 0; orb_ang = 0; wave_t = -1; wave_id = 0;
-    level = 1; xp = 0; pending = 0; paused = 0; new_record = 0;
+    level = 1; xp = 0; pending = 0; paused = 0; new_record = 0; tail_acc = 0;
+    unranked = start_min != 0; armed = 0;
     if (fill) {
         lvl[IT_SHOT] = lvl[IT_AURA] = lvl[IT_ORBIT] = 3;
         for (int i = 0; i < cap_visible(); i++) spawn(pick_type(), 1);
@@ -484,7 +533,7 @@ static void game_over(void) {
     trace_write();
     state = RESULT;
     int t = (int)game_t;
-    new_record = !start_min && t > best;   /* empezar más adelante (SWARM_START) no vale */
+    new_record = !unranked && t > best;   /* empezar más adelante (SWARM_START) no vale */
     if (new_record) { best = t; cfg_set_int(L"best", best); }
     widget_set_fps(0);
 }
@@ -899,6 +948,13 @@ static void draw_best_line(int y) {
     gfx_text(W / 2, y, buf, theme->sub, 12, ALIGN_CENTER | TEXT_SHADOW);
 }
 
+/* botón «nueva partida» de la pausa, debajo del aviso */
+static void new_game_rect(int *x, int *y, int *w, int *h) {
+    int tw = gfx_text_width(tr(T_SURE), -1, 12, 0), t2 = gfx_text_width(tr(T_NEW_GAME), -1, 12, 0);
+    *w = (tw > t2 ? tw : t2) + 16; *h = 20;
+    *x = (W - *w) / 2; *y = H / 2 + 26;
+}
+
 static void draw(void) {
     wchar_t buf[32];
     gfx_clear_hit();
@@ -972,17 +1028,33 @@ static void draw(void) {
     int xw = (W - 2 * MARGIN) * xp / xp_need();
     if (xw > 0) gfx_round_rect(MARGIN, H - MARGIN - 3, xw, 3, 1, COL_GEM);
 
-    if (state == CARDS) {
-        for (int i = 0; i < card_n; i++) draw_card(i, card_item[i], lvl[card_item[i]] + 1);
-    } else if (paused) {
+    if (paused) {   /* también en las tarjetas (Esc o al reabrir): así se puede empezar de nuevo */
         gfx_text_wrap(W / 2, H / 2 - 8, tr_base(TB_PAUSED), theme->accent, 12, ALIGN_CENTER | TEXT_SHADOW);
+        int bx, by, bw, bh;
+        new_game_rect(&bx, &by, &bw, &bh);
+        gfx_round_rect(bx, by, bw, bh, 4, theme->surface);
+        gfx_text(W / 2, by + 3, tr(armed ? T_SURE : T_NEW_GAME), armed ? theme->accent : theme->sub, 12, ALIGN_CENTER | TEXT_SHADOW);
+    } else if (state == CARDS) {
+        for (int i = 0; i < card_n; i++) draw_card(i, card_item[i], lvl[card_item[i]] + 1);
     }
 }
 
 /* ------------------------------------------------------------- entradas */
 static int mouse(int x, int y, int ev) {
     if (ev != MOUSE_DOWN) return 0;
-    if (state == PLAY && paused) { paused = 0; widget_set_fps(FPS_MOVE); widget_redraw(); return 1; }
+    if (paused && (state == PLAY || state == CARDS)) {
+        int bx, by, bw, bh;
+        new_game_rect(&bx, &by, &bw, &bh);
+        if (x >= bx && x < bx + bw && y >= by && y < by + bh) {   /* dos clics: uno suelto no borra la partida */
+            if (armed) { armed = 0; paused = 0; state = START; } else armed = 1;
+            widget_redraw();
+            return 1;
+        }
+        paused = 0; armed = 0;
+        if (state == PLAY) widget_set_fps(FPS_MOVE);
+        widget_redraw();
+        return 1;
+    }
     if (state == START || state == CARDS) {
         int n = state == START ? N_ATTACKS : card_n;
         for (int i = 0; i < n; i++) {
@@ -1001,6 +1073,7 @@ static int mouse(int x, int y, int ev) {
     return 0;
 }
 
+static void pause_game(void);
 static int key(int vk, int scan, int down) {
     (void)vk;
     int dir = -1;
@@ -1011,7 +1084,14 @@ static int key(int vk, int scan, int down) {
     case 0x20: case 0x14D: dir = 3; break;   /* D, derecha */
     }
     if (dir >= 0) { held[dir] = down != 0; return 1; }
-    if (down == 1 && scan >= 0x02 && scan <= 0x05 && (state == START || state == CARDS)) { choose(scan - 0x02); return 1; }
+    if (down == 1 && scan == 0x01) {   /* Esc: pausa (o cancela el primer clic de «nueva partida») */
+        if (armed) armed = 0;
+        else if (state == PLAY || state == CARDS) { pause_game(); paused = 1; }
+        else return 0;
+        widget_redraw();
+        return 1;
+    }
+    if (down == 1 && scan >= 0x02 && scan <= 0x05 && (state == START || (state == CARDS && !paused))) { choose(scan - 0x02); return 1; }
     return 0;
 }
 
@@ -1023,6 +1103,62 @@ static void pause_game(void) {
 static void hide(int hidden) { if (hidden) pause_game(); widget_redraw(); }
 static void focus(int f) { focused = f; if (!f) pause_game(); widget_redraw(); }
 
+/* ------------------------------------------------------------- partida guardada */
+/* Una partida dura minutos: al cerrar (clic central, Ctrl+Alt+Q, apagar la PC) se guarda
+ * y al reabrir queda en pausa. Todo lo que la partida necesita para seguir, en orden;
+ * SAVE_VERSION sube si cambia la lista o un tipo. */
+#define SAVE_VERSION 1
+#define SAVE_VARS(X) X(lvl) X(en) X(sh) X(gm) X(state) X(start_attack) X(unranked) \
+    X(px) X(py) X(hp) X(invuln) X(game_t) X(spawn_acc) X(next_boss) X(ceil_t) \
+    X(shot_cd) X(aura_cd) X(orb_ang) X(wave_cd) X(wave_t) X(t_fast) X(t_slow) X(next_form) \
+    X(surge_end) X(calm_end) X(warn_t) X(warn_a) X(last_form) X(wave_id) X(level) X(xp) \
+    X(pending) X(level_t) X(card_item) X(card_n) X(tail_acc)
+#define SAVE_SIZE(v) + sizeof v
+enum { SAVE_BYTES = 0 SAVE_VARS(SAVE_SIZE) };
+
+static void save_game(void) {
+    if (state != PLAY && state != CARDS) { widget_save(SAVE_VERSION, NULL, 0); return; }
+    unsigned char b[SAVE_BYTES];   /* ~12 KB en la pila: solo al abrir y al cerrar */
+    unsigned char *p = b;
+#define SAVE_PUT(v) memcpy(p, &v, sizeof v); p += sizeof v;
+    SAVE_VARS(SAVE_PUT)
+    widget_save(SAVE_VERSION, b, SAVE_BYTES);
+}
+
+static int sane(float v) { return v == v && v > -1e9f && v < 1e9f; }
+
+/* solo lo que podría romper algo (índices, tipos); el archivo ya trae su suma */
+static int save_ok(void) {
+    if ((state != PLAY && state != CARDS) || start_attack < 0 || start_attack >= N_ATTACKS) return 0;
+    if (!sane(px) || !sane(py) || !sane(hp) || !sane(game_t) || level < 1 || pending < 0) return 0;
+    for (int i = 0; i < IT_COUNT; i++) if (lvl[i] < 0 || lvl[i] > MAX_LEVEL) return 0;
+    if (!lvl[start_attack]) return 0;
+    if (state == CARDS && (card_n < 1 || card_n > N_CARDS)) return 0;
+    for (int i = 0; i < card_n && i < 4; i++) if (card_item[i] < 0 || card_item[i] >= IT_COUNT) return 0;
+    if (card_n < 0 || card_n > N_CARDS) return 0;
+    for (int i = 0; i < MAXE; i++)
+        if (en[i].alive && (en[i].type < 0 || en[i].type >= EN_TYPES || !sane(en[i].x) || !sane(en[i].y))) return 0;
+    for (int i = 0; i < MAXP; i++) if (sh[i].alive && (!sane(sh[i].x) || !sane(sh[i].y))) return 0;
+    for (int i = 0; i < MAXG; i++) if (gm[i].alive && (!sane(gm[i].x) || !sane(gm[i].y))) return 0;
+    return 1;
+}
+
+static void load_game(void) {
+    unsigned char b[SAVE_BYTES];   /* ~12 KB en la pila: solo al abrir y al cerrar */
+    if (!widget_load(SAVE_VERSION, b, SAVE_BYTES)) return;
+    const unsigned char *p = b;
+#define SAVE_GET(v) memcpy(&v, p, sizeof v); p += sizeof v;
+    SAVE_VARS(SAVE_GET)
+    if (!save_ok()) {   /* no se puede seguir: vuelve al inicio */
+        state = START;
+        for (int i = 0; i < MAXE; i++) en[i].alive = 0;
+        return;
+    }
+    paused = 1;   /* también en las tarjetas: así se puede elegir «nueva partida» */
+}
+
+static void closed(int by_user) { (void)by_user; save_game(); }
+
 static void init(void) {
     wchar_t v[8];
     if (GetEnvironmentVariableW(L"SWARM_FILL", v, 8) > 0) fill = 1;
@@ -1033,11 +1169,12 @@ static void init(void) {
         for (int i = 0; v[i] >= L'0' && v[i] <= L'9' && start_min < 30; i++) start_min = start_min * 10 + (v[i] - L'0');
     if (start_min > 30) start_min = 30;
     best = cfg_get_range(L"best", 0, 0, 1000000);
+    load_game();
 }
 
 enum { M_CLEAR, M_CLEAR_YES, M_CLEAR_END, M_COUNT };
 static const int MENU[M_COUNT + 1] = { [M_CLEAR] = T_CLEAR | MENU_SUB, [M_CLEAR_YES] = T_CLEAR_YES, [M_CLEAR_END] = MENU_END };
-static const int HELP[] = { T_H_MOVE, T_H_PICK, T_H_RESUME, 0 };
+static const int HELP[] = { T_H_MOVE, T_H_PICK, T_H_PAUSE, T_H_RESUME, 0 };
 
 static void on_menu(int i) {
     if (i == M_CLEAR_YES) { best = 0; new_record = 0; cfg_set_int(L"best", 0); widget_redraw(); }
@@ -1047,7 +1184,7 @@ int main(void) {
     WidgetDesc d = {
         .name = L"swarm", .w = W, .h = H, .fps = 0,
         .on_init = init, .on_tick = tick, .on_draw = draw,
-        .on_key = key, .on_mouse = mouse, .on_hide = hide, .on_focus = focus,
+        .on_key = key, .on_mouse = mouse, .on_hide = hide, .on_focus = focus, .on_close = closed,
         .texts = { TXT_ES, TXT_EN }, .ntexts = T_COUNT,
         .menu = MENU, .on_menu = on_menu, .help = HELP,
     };
