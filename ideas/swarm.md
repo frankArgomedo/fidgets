@@ -36,6 +36,28 @@ $env:SWARM_START = 5; $env:SWARM_LOG = "$env:APPDATA\fidgets\swarm_partidas.txt"
 
 Para volver a empezar de cero en esa misma consola: `Remove-Item Env:SWARM_START`.
 
+Para probar un tipo de jefe, `SWARM_BOSS` hace que todos sean de ese tipo (0
+embestidor, 1 saltador); combinado con `SWARM_START = 4`, el primero llega a los 20–40 s:
+
+```powershell
+$env:SWARM_START = 4; $env:SWARM_BOSS = 1; .\bin\swarm.exe
+```
+
+Para controlar la build (las tarjetas son al azar en una partida normal), `SWARM_BUILD`
+con una lista: cada mejora con su nivel (sin número, 5) y con `-` las que no deben salir
+nunca. Con `SWARM_START` empiezas en ese minuto con esa build ya puesta, sin elegir
+tarjetas; sin él, solo cuenta lo que lleva `-`. No va a récord. Nombres: `shot`, `aura`,
+`orbit`, `wave`, `dmg`, `rate`, `area`, `speed`, `magnet`, `health`.
+
+```powershell
+$env:SWARM_START = 4; $env:SWARM_BUILD = "shot4,wave4,rate3,health3,-speed"; .\bin\swarm.exe
+```
+
+En el simulador, `simular.ps1 -Build "..."`: los bots eligen primero esas tarjetas (en
+el orden de los nombres de arriba) y las que llevan `-` no salen; con `-Desde`, empiezan
+con esa build. Ejemplo con el saltador y el bot jugador: tomando velocidad primero, 2:53
+de mediana (descuida los ataques y muere antes); sin velocidad nunca, 5:12.
+
 ## Decidido
 
 ### Partida infinita
@@ -376,6 +398,93 @@ Justo:
 Cómo se ajusta: con la simulación (ver «Simulación»). Objetivo: mediana del bot
 ~4–5 min, para que una persona que piensa sus mejoras llegue a 6–10.
 
+### Tipos de jefe
+Decidido el 2026-12-02. Tres tipos: el **embestidor** (el de siempre), el **saltador** y
+el **vórtice**. Hecho: la bolsa y el saltador; falta el vórtice.
+
+Reglas para todos:
+- **Igual de difíciles en un mismo minuto:** cada tipo tiene su propia vida (y, si hace
+  falta, velocidad), ajustada con el simulador para que quite parecida vida por minuto;
+  el reloj los endurece a todos por igual. Nada de jefe fácil, medio y difícil: el tipo
+  sale al azar, y con dificultades distintas dos partidas tendrían suerte distinta y los
+  récords no se compararían. Todos hacen el mismo daño (20 × la curva): lo que cambia
+  es el comportamiento.
+- **Al azar desde el primero, con una bolsa:** al empezar la partida se mezclan los
+  tipos y salen en ese orden; al vaciarse se mezclan de nuevo, sin repetir el último.
+  Una partida normal ve 0 o 1 jefe: si el primero fuera siempre el mismo, casi nadie
+  vería los otros. Cada uno trae su aviso visible, así que no hace falta aprender de a
+  uno. Cuándo salen no cambia (el primero en el min 3:30–4:30, después cada 1:30–2:30).
+- **Rojo como los enemigos**, con el centro oscuro de jefe; la **forma** dice cuál es,
+  elegida por lo que hace: el embestidor, un bloque (un ariete); el saltador, una
+  cúpula que se aplasta y se estira (algo que rebota); el vórtice, una espiral con
+  brazos que salen del cuerpo. Los avisos, en `accent`.
+- **Solo piden moverte:** nada que dependa de a dónde apuntan tus ataques (son
+  automáticos). Y cada uno resuelve cómo alcanzarte si huyes.
+
+**Saltador** (cúpula; vida ×0,85, porque pasa tiempo en el aire):
+- Camina hacia ti (35 px/s). Cada 1,5 s de caminar, si se ve, se aplasta 0,25 s y salta.
+- Al despegar marca un **círculo de puntos de 38 px** donde vas a estar en 0,5 s si
+  sigues igual (quieto: donde estás). El círculo queda fijo y se llena como cuenta
+  regresiva. Vuela 0,9 s: va más alto que su sombra y tenue, no te toca ni recibe
+  daño, y el disparo no lo apunta.
+- Cae en el centro: si estás dentro, te golpea (el daño de tocarlo); aparta a los
+  enemigos que haya en el círculo (esquivarlo te deja un claro) y un anillo rojo breve
+  marca el golpe.
+- **Rebota:** 0,3 s después vuelve a aplastarse (0,15 s) y salta otra vez, igual. Tras
+  el segundo queda 1 s quieto: el momento de pegarle.
+- **Justo:** desde el centro hay que recorrer ~44 px: 0,63 s a tu velocidad base, más
+  ~0,22 s de reacción = ~0,85 s; vuela 0,9 s. Por eso el rebote no es más rápido: con
+  0,65 s (probado) desde quieto no se podía salir. Si vas corriendo, el círculo cae
+  delante: frenar o girar es inmediato, pero hay que decidirlo.
+- Fuera de la vista salta hacia ti de a 150 px con 0,3 s de pausa (~97 px/s de media,
+  como el embestidor). Nunca cae sobre ti sin el círculo.
+- **Ajuste con el simulador** (bots que salen del círculo por el lado con menos
+  enemigos; todos los jefes de un tipo, `simular.ps1 -Jefe`). Embestidor: bot jugador
+  4:10 de mediana, el que arrastra al grupo 6:22. Saltador: con un salto de 32 px y 1 s,
+  4:26 y 7:53 (casi no golpeaba: 0,5 golpes por minuto contra 1,9); con el rebote de
+  0,65 s, 4:14 y 6:31, pero injusto; con todo lo de arriba, **4:17 y 6:42**. Golpea
+  poco de forma directa (0,5 por minuto): su peligro es a dónde te obliga a ir, que
+  suele ser contra la masa. La vida de cada tipo se ajusta al final, con el vórtice.
+- **Probado** (2026-12-02, desde el min 4, todos saltadores, con traza):
+  - sin velocidad (disparo 4, onda 4, cadencia 3, vida 3, imán 2, daño 1): moriste a
+    los 25 s del jefe (sin traza);
+  - con velocidad 5: 21 saltos, al caer **fuera el 100 %**, reaccionas al círculo en
+    ~226 ms (como a la línea del embestidor, 223); nunca te tocó, moriste por la masa a
+    los ~50 s. «Lo sentí más fácil, ya que subí velocidad»;
+  - sin velocidad (parecida a la primera): 13 saltos, **fuera el 77 %**; los 3 que te
+    alcanzaron te tomaron saliendo (a ~28–32 px del centro, el borde a 38); lo mataste
+    en ~33 s.
+  Con el embestidor estabas fuera de su camino el 63 %. **La dificultad queda así**
+  («creo que la dificultad está bien»): con una build normal se parece al embestidor; la
+  pasiva de velocidad es su contra.
+
+**Vórtice** (espiral; por hacer):
+- Camina hacia ti. Cada ~4,5 s avisa ~0,6 s (los brazos se alargan y giran, y aparecen
+  estelas `accent` en espiral) y **traga** ~1 s: a ti te arrastra con el ~55 % de tu
+  velocidad (igual con cualquier build), desde cualquier distancia (así te alcanza); a
+  los enemigos y a las gemas, a ~60 px/s dentro de ~150 px, así que se amontonan sobre
+  él. Las formaciones y los otros jefes no se mueven.
+- Pide resistir el tirón hacia una bola de enemigos; las gemas que se juntan ahí son
+  un premio con riesgo. Que todo se mueva hacia él es el indicador: solo arrastrarte a
+  ti, con flechas en tu camino, se sentía como una cuerda y no como un vórtice.
+
+Descartados, con su razón:
+- **Bombardero** (marca varios círculos con un hueco) y **pulso** (anillo que estalla
+  alrededor de él): de la misma familia que el embestidor y el saltador (ver el aviso
+  y apartarte); el bombardero carga demasiado la pantalla de 240 px. El pulso queda de
+  reserva si el vórtice no convence.
+- **Serpiente:** para encerrarte tendría que medir más que la ventana (~250 px), y
+  llena la pantalla de círculos rojos; en la práctica era un embestidor que dobla con
+  un muro detrás.
+- **Gemelos** (dos jefes unidos por un rayo): bastaba quedarse detrás de uno.
+- **Divisor** (se parte al morir): mientras vive solo camina («solo es tiempo»).
+- **Invocador** (suelta escoltas): es la escolta que ya se descartó.
+- **Acorazado** (solo recibe daño de espaldas): no decides a dónde disparas.
+- **Lanzador** y cualquier jefe con **proyectiles:** en el género se usan (Brotato,
+  Halls of Torment), pero en 240 px a opacidad baja, entre ~54 enemigos, ensucian y
+  mezclan dos tipos de peligro.
+- **Invisible:** choca con «Claro».
+
 ### Celda, cantidad de enemigos y tarjetas
 Decidido con el prototipo (fotos a 200, 240 y 280, al 100 % y al 25 % de opacidad,
 sobre fondo oscuro y claro).
@@ -614,6 +723,119 @@ El registro (`SWARM_LOG`) anota también el segundo del techo (`techo=`, -1 si n
 cada formación (`formacion=… segundo=…`) y el segundo de cada tarjeta (`tarjetas=…`,
 desde el nivel 2).
 
+### Pruebas de jefes y de la partida (2026-12-02)
+Con `SWARM_BUILD` y `-Jefe` en el simulador (~50 tandas de 40 a 400 partidas; bot 1 =
+jugador a ~175 ms, bot 3 = el que arrastra al grupo a 44 ms). Sin cambios en el juego
+todavía: lo de abajo está **por discutir** (ver «Con qué jugador se calibra»).
+
+Calibración de los bots con tus trazas:
+- Embestidor: el bot queda fuera de su camino el 58 % (tú 63 %).
+- Saltador: el bot salía del círculo el 98–99 % (tú 77 % sin velocidad, 100 % con
+  velocidad 5). Con una demora de 350 ms antes de reaccionar al círculo (más su
+  decisión cada ~175 ms: ~440 ms en total), 78 % y 97 %: queda así por defecto
+  (`SIM_JUMP_DELAY`). Sin calibrar, el saltador parecía mucho más fácil de lo que es.
+
+Jefes (mediana bot 1 / bot 3, todos los jefes de un tipo):
+
+| Build | Embestidor | Saltador (vida ×0,85) | Saltador (vida ×0,70) |
+|---|---|---|---|
+| al azar | 4:11 / 12:18 | 4:11 / 12:10 | 4:18 / 12:18 |
+| sin velocidad | 5:17 / 12:02 | 4:33 / 11:27 | 4:31 / 11:40 |
+| con velocidad (primero) | 3:14 / 11:59 | 3:13 / 11:40 | — |
+| completa desde el min 8, con velocidad | 10:22 / 12:21 | 10:27 / 12:08 | — |
+| completa desde el min 8, con alcance en vez de velocidad | 11:10 / 12:30 | 10:59 / 11:53 | — |
+
+- Con build al azar cuestan lo mismo. Sin velocidad, el saltador es más difícil (20–45 s
+  menos) y llega a ser hasta el ~60 % del daño recibido; con velocidad casi no toca.
+- El bot 1 mataba al saltador mucho menos que al embestidor (38 % contra 55 %): se
+  quedaba y seguía golpeando. Con vida ×0,70, 48 % en 31 s (el embestidor 55 % en 33 s)
+  y las medianas al azar iguales. Propuesta: vida ×0,70.
+
+La partida en general (bolsa de jefes):
+- **Tres ataques pronto** es lo que más pesa: el bot 1 dura 8:35 priorizándolos, contra
+  4:18 al azar.
+- Priorizar una pasiva hasta el 5 antes que nada empeora al bot 1, salvo vida (4:44):
+  velocidad 2:51, imán 3:16, daño 3:35, alcance 3:46, cadencia 4:08. Ojo: «hasta el 5
+  antes que nada» es un extremo artificial (deja los ataques sin subir).
+- **Imán** es la peor mejora para los dos bots (bot 3: 12:05 → 10:44).
+- El bot 3 muere a las ~11:50–12:20 con casi cualquier build (sin vida, 10:51): el
+  cierre lo pone el reloj, como se decidió; las tarjetas del final pesan poco.
+- Órbita, el ataque inicial más débil en casi todas (10–40 s menos).
+
+Métricas nuevas del simulador por tipo de jefe: cuántos salen, cuántos mueren y en
+cuánto, y en qué parte de las muertes el golpe final fue suyo.
+
+### Con qué jugador se calibra (2026-12-02)
+Discutido tras las pruebas de arriba; cambia cómo se leen y qué se mide de nuevo.
+
+**El problema:** el bot que arrastra al grupo, calibrado contigo, decide cada **44 ms**
+(una persona, ~200–250 ms). Coincide contigo en cuánto dura la partida, pero por otro
+camino: peor estrategia con reflejos sobrehumanos. Ante algo nuevo puede reaccionar
+distinto (con el saltador hubo que agregarle 350 ms de demora). Calibrar solo por la
+duración no alcanza.
+
+**Tres referencias, cada una para una pregunta** (más una configuración extrema):
+
+| Referencia | Para qué | Cómo |
+|---|---|---|
+| **Jugador típico** | la dificultad: el ritmo, cuándo muere la mayoría, cuántos jefes ve (objetivo: mediana ~4–5 min) | reacción normal, distracciones y errores, tarjetas razonables pero no perfectas; si juegan otras personas con traza, calibrado con ellas |
+| **Tú** | lo único comprobado contra una persona real: multiplicar tus partidas, predecir cómo te iría con algo que no jugaste (el vórtice) y servir de base a los otros | calibrado con tus trazas en todo (esquivar, distancia al grupo, giros, tarjetas), no solo en la duración |
+| **Techo humano** | que sea justo y sin trampas: si se puede jugar para siempre, si algo es imposible de esquivar, si una estrategia rompe el juego; no fija la dificultad | la mejor estrategia que se encuentre, con límites humanos; probado con 150, 200 y 250 ms para ver cuánto depende el juego de la reacción (si con 150 cambia todo, premia demasiado los reflejos) |
+| **Perfecto** (configuración, no otro bot) | dos revisiones: golpes que no se pueden evitar ni con juego perfecto (injustos) y estrategias que sobreviven indefinidamente (agujeros) | el techo humano con los límites en cero: reacción instantánea, sin distracciones ni errores |
+
+**Tu nivel:** no se sabe con certeza (solo hay datos tuyos). Juegas como quien conoce
+el género (tres ataques pronto, arrastrar al grupo; 10–15 min desde cero, el bot típico
+~4): probablemente por encima del típico. Para saberlo, que jueguen **2 o 3 personas
+más con traza** (`SWARM_TRACE`), sin explicarles nada: daría el ancla real del jugador
+típico, que hoy es una suposición.
+
+**Reacción** (referencias generales, no medidas aquí):
+
+| | Promedio | Muy entrenada | Élite |
+|---|---|---|---|
+| Simple (aparece algo y aprietas) | ~250 ms | ~180–200 ms | ~150 ms |
+| Con elección (ver el aviso y decidir hacia dónde) | ~400–450 ms | ~300 ms | ~250 ms |
+
+Tú: ~223 ms ante la línea del embestidor (simple, con la demora de pantalla y teclado
+incluida) y ~440 ms ante el círculo del saltador (con elección). La práctica mejora
+sobre todo la de elección, porque se aprende a anticipar (eso ya es conocimiento).
+
+**Qué hace a un jugador** (los bots de hoy solo tienen la reacción y una estrategia fija):
+1. Límites del cuerpo: reacción simple y con elección; precisión (8 direcciones, teclas
+   que se sueltan tarde); percepción (avisos chicos en 240 px a opacidad baja).
+2. Conocimiento y estrategia: cómo moverse (distancia al grupo, giros, gemas), qué
+   tarjetas elegir, anticipar (p.ej. que el saltador apunta hacia donde vas).
+3. Lo humano: **atención** (es un widget para jugar mientras haces otra cosa: a veces
+   no se ve un aviso; quizás lo más importante aquí), errores y variación (una tecla
+   equivocada, una mala decisión), saturación (con muchas amenazas se decide peor),
+   ánimo (en una prueba te dejaste morir tras matar al jefe).
+Sin algo del grupo 3, un bot siempre juega mejor que una persona con su misma reacción.
+
+**Cómo afecta a lo propuesto arriba:**
+- Saltador con vida ×0,70: se sostiene (medido con el bot jugador, el típico, y la
+  demora del círculo calibrada contigo); confirmarlo con el techo humano.
+- Pasivas «trampa» e imán: **no se sostienen como se midieron**. «Una pasiva hasta el 5
+  antes que nada» no lo hace nadie; medir con la misma cantidad de tarjetas (tres
+  ataques más una pasiva distinta cada vez). Que tres ataques pronto pesen mucho sí
+  parece firme (tú lo haces).
+- El cierre a las ~12 min: lo midió el bot de 44 ms; con el techo humano una buena
+  estrategia podría estirar la partida y hacer que las tarjetas del final importen.
+
+**Cómo seguimos** (en este orden):
+1. Bots con todo como parámetro: reacción simple, reacción con elección, probabilidad
+   de no ver un aviso, errores, saturación; la estrategia aparte (sus ~10 números:
+   distancia al grupo, gemas, giro, tarjetas…).
+2. Recalibrar el bot «tú» con tus trazas en todos esos indicadores, a ~200 ms.
+3. Jugador típico: ese bot con más reacción, más distracción y peores tarjetas (con
+   otras personas, si juegan).
+4. Techo humano: buscar automáticamente la mejor estrategia (búsqueda de parámetros con
+   el simulador; horas con 16 núcleos, sin redes neuronales) con límites humanos, y
+   probarlo a 150, 200 y 250 ms; más la configuración perfecta para las dos revisiones.
+5. Repetir las pruebas de jefes y de la partida con los tres (y las pasivas con la
+   misma cantidad de tarjetas).
+6. Recién entonces decidir: vida del saltador, pasivas e imán, cierre de las ~12 min.
+7. Después, el vórtice (probado con los mismos bots).
+
 ## Por decidir
 
 - **Ficha e ícono: hechos** (2026-12-01). La ficha está al inicio de `swarm.c`; el
@@ -646,11 +868,11 @@ desde el nivel 2).
   muy buena quede bajo los ~10 min se acepta. El problema de que la recta final no
   cerraba al arrastrar al grupo (5–7 min tras el techo) quedó resuelto con el reciclaje
   de la cola y el daño sin tope.
-- **Tipos de jefe** (para después): cada tipo con otro comportamiento y otra forma
-  (segunda señal, no solo color), la misma dificultad (la del reloj) y desbloqueados con
-  el tiempo como las formaciones. Sin niveles de dificultad por jefe (habría que leerlos
-  de un vistazo). Idea: uno que **salta** y cae cerca de ti, con un círculo de aviso
-  ~1 s antes.
+- **Tipos de jefe:** decididos (2026-12-02), ver «Tipos de jefe». Hecho el saltador;
+  falta el vórtice.
+- **Bots por referencia** (jugador típico, tú, techo humano, perfecto): ver «Con qué
+  jugador se calibra». Antes de decidir la vida del saltador, las pasivas y el cierre.
+  Pendiente: que jueguen 2 o 3 personas más con traza.
 
 ## Lo que necesita la base
 - **Guardar un bloque de estado: hecho** (2026-12-01). `widget_save` / `widget_load`

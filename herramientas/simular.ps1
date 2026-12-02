@@ -8,8 +8,11 @@
 #       .\herramientas\simular.ps1 100 0 200  (el bot decide cada 200 ms; sin esto, ~175 ms: calibrado con partidas reales)
 #       .\herramientas\simular.ps1 -Desde 10  (empieza en el min 10, como SWARM_START)
 #       .\herramientas\simular.ps1 -Bots 3    (solo el bot que arrastra al grupo; 1 = jugador, 2 = solo huye, 0 = todos)
-#       .\herramientas\simular.ps1 -SinEsquivar  (los bots no esquivan la linea de la embestida del jefe)
-param([int]$Partidas = 100, [int]$Semilla = 0, [int]$Reaccion = 0, [int]$Desde = 0, [int]$Bots = 0, [switch]$SinEsquivar)
+#       .\herramientas\simular.ps1 -SinEsquivar  (los bots no esquivan los avisos del jefe: la linea y el circulo)
+#       .\herramientas\simular.ps1 -Jefe 1  (todos los jefes de un tipo: 0 embestidor, 1 saltador; sin esto, la bolsa)
+#       .\herramientas\simular.ps1 -Build "shot4,wave4,rate3,health3,-speed"  (los bots eligen primero esas
+#                                  tarjetas; con "-", una que no sale nunca; con -Desde, empiezan con esa build)
+param([int]$Partidas = 100, [int]$Semilla = 0, [int]$Reaccion = 0, [int]$Desde = 0, [int]$Bots = 0, [switch]$SinEsquivar, [int]$Jefe = -1, [string]$Build = "")
 
 $ErrorActionPreference = "Stop"
 $root = Split-Path $PSScriptRoot -Parent
@@ -21,4 +24,7 @@ $exe = Join-Path $env:TEMP "fidgets_swarm_sim.exe"
     -I (Join-Path $root "common") (Join-Path $PSScriptRoot "swarm_sim.c") (Join-Path $root "common\widget.c") `
     -luser32 -lgdi32 -lwtsapi32 -o $exe
 if ($LASTEXITCODE -ne 0) { throw "no compilo swarm_sim.c" }
+if ($Jefe -ge 0) { $env:SWARM_BOSS = "$Jefe" } else { Remove-Item Env:SWARM_BOSS -ErrorAction SilentlyContinue }
+if ($Build) { $env:SWARM_BUILD = $Build } else { Remove-Item Env:SWARM_BUILD -ErrorAction SilentlyContinue }
 & $exe $Partidas $Semilla $Reaccion $Desde $Bots ([int](-not $SinEsquivar))
+Remove-Item Env:SWARM_BOSS, Env:SWARM_BUILD -ErrorAction SilentlyContinue

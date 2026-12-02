@@ -76,6 +76,39 @@ static int dodge_charge(float *ox, float *oy) {
     return 0;
 }
 
+/* salto: si estás dentro del círculo (o cerca del borde), sal por el lado con menos
+ * enemigos a la salida, prefiriendo seguir hacia donde ibas (como una persona que mira
+ * el círculo y la masa). Devuelve 1 si hay que esquivar. */
+/* s desde que aparece el círculo hasta que el bot empieza a salir (SIM_JUMP_DELAY en ms).
+ * Calibrado con tus trazas (2026-12-02): con 350 ms queda fuera al caer el 78 % sin
+ * velocidad (tú 77 %) y el 97 % con velocidad 5 (tú 100 %); sin demora, 98–99 %. */
+static float jump_delay = 0.35f;
+static int dodge_jump(float *ox, float *oy) {
+    for (int i = 0; i < MAXE; i++) {
+        Enemy *e = &en[i];
+        if (!e->alive || !airborne(e)) continue;
+        if (e->ch_len - e->ch_t < jump_delay) continue;   /* todavía no reaccionó al círculo */
+        float rx = px - e->jx1, ry = py - e->jy1;
+        if (rx * rx + ry * ry > (JP_R + 10) * (JP_R + 10)) continue;
+        float best = 1e9f, bx = *ox, by = *oy;
+        for (int k = 0; k < 8; k++) {
+            float a = k * PI / 4, dx = cosf(a), dy = sinf(a);
+            float qx = e->jx1 + dx * (JP_R + 14), qy = e->jy1 + dy * (JP_R + 14);
+            float score = 0;
+            for (int j = 0; j < MAXE; j++) if (en[j].alive && &en[j] != e) {
+                float ex = en[j].x - qx, ey = en[j].y - qy;
+                if (ex * ex + ey * ey < 28 * 28) score += 1;
+            }
+            float rest = (qx - px) * (qx - px) + (qy - py) * (qy - py);   /* lo que falta recorrer */
+            score += sqrtf(rest) / 30 - (dx * *ox + dy * *oy) * 0.5f;
+            if (score < best) { best = score; bx = dx; by = dy; }
+        }
+        *ox = bx; *oy = by;
+        return 1;
+    }
+    return 0;
+}
+
 static float kiter_scare = 30;   /* a cuánto hueco empieza a apartarse el que arrastra al grupo */
 static int orbit_pick = 1, orbit_dir = 1;   /* elige el sentido del giro (0: siempre antihorario, como antes) */
 /* tarjetas del que arrastra: 0 como antes, 1 tres ataques pronto, 2 además daño en vez
@@ -152,7 +185,7 @@ static void bot(void) {
     if (vx * vx + vy * vy < 0.04f) { wander += 0.01f; vx += cosf(wander) * 0.5f; vy += sinf(wander) * 0.5f; }
     /* esquivar pesa más que lo demás, pero se suma: no te tira encima del grupo */
     float n0 = sqrtf(vx * vx + vy * vy) + 0.01f, ox = vx / n0, oy = vy / n0;
-    if (dodge && dodge_charge(&ox, &oy)) { vx = vx / n0 + ox * 2; vy = vy / n0 + oy * 2; }
+    if (dodge && (dodge_charge(&ox, &oy) || dodge_jump(&ox, &oy))) { vx = vx / n0 + ox * 2; vy = vy / n0 + oy * 2; }
     float n = sqrtf(vx * vx + vy * vy);
     for (int k = 0; k < 4; k++) held[k] = 0;
     if (n < 1e-6f) return;
@@ -176,6 +209,10 @@ static int pick_card(void) {
     static const int PREF[] = { IT_SPEED, IT_HEALTH, IT_RATE, IT_MAGNET };
     static const int PREF_DMG[] = { IT_SPEED, IT_HEALTH, IT_RATE, IT_DMG };
     const int *pref = card_mode == 2 ? PREF_DMG : PREF;
+    if (build_set) {   /* SWARM_BUILD (simular.ps1 -Build): primero las de la lista, en su orden */
+        for (int it = 0; it < IT_COUNT; it++) if (lvl[it] < build_lvl[it])
+            for (int i = 0; i < card_n; i++) if (card_item[i] == it) return i;
+    }
     if (bot_mode == BOT_KITER) {
         for (int i = 0; i < card_n; i++) if (card_item[i] < N_ATTACKS && lvl[card_item[i]]) return i;   /* subir un ataque que ya tiene */
         if (card_mode) {   /* como tus trazas: junta tres ataques pronto (disparo, aura, onda) */
@@ -191,31 +228,47 @@ static int pick_card(void) {
 
 /* golpes del jefe (por bot): cuántas veces te toca por minuto con jefe en juego y qué
  * parte del daño recibido es suya */
-static float boss_time, dmg_all, dmg_boss;
-static int boss_hits;
+static float boss_time[BK_COUNT], dmg_all, dmg_boss[BK_COUNT];
+static int boss_hits[BK_COUNT];
+/* jefes por tipo: cuántos salieron, cuántos murieron y en cuánto (desde que salen), y
+ * cuántas partidas terminaron con un golpe suyo; muertes por lo demás */
+static int boss_born[BK_COUNT], boss_dead[BK_COUNT], kill_by[BK_COUNT + 1];
+static float boss_life[BK_COUNT];
 
 static Run play(int attack) {
     Run r = { 0, -1, -1, -1, -1, 0 };
     best = 1 << 30;   /* nunca hay récord nuevo: la simulación no escribe el .ini */
     wander = frand() * 6.28f;
     begin(attack);
-    int think = 0;
+    int think = 0, was[MAXE] = { 0 }, kind_of[MAXE] = { 0 }, last_src = BK_COUNT;
+    float born[MAXE] = { 0 };
     while (state != RESULT && game_t < MAX_T) {
         if (state == CARDS) { choose(pick_card()); continue; }
         if (--think <= 0) { bot(); think = REACT; }   /* decide cada ~0,2 s, como una persona */
-        float hp0 = hp; int boss = 0, boss_touch = 0;
+        float hp0 = hp; int boss[BK_COUNT] = { 0 }, touch = -1;
         for (int i = 0; i < MAXE; i++) if (en[i].alive && en[i].type == EN_BOSS) {
-            boss = 1;
-            float dx = en[i].x - px, dy = en[i].y - py;
-            if (sqrtf(dx * dx + dy * dy) < EN_SIZE[EN_BOSS] / 2 + 6 + 4) boss_touch = 1;
+            Enemy *e = &en[i];
+            boss[e->kind] = 1;
+            float dx = e->x - px, dy = e->y - py;
+            if (!airborne(e) && sqrtf(dx * dx + dy * dy) < EN_SIZE[EN_BOSS] / 2 + 6 + 4) touch = e->kind;
+            float lx = e->jx1 - px, ly = e->jy1 - py;   /* el saltador cae en este paso */
+            if (airborne(e) && e->ch_t <= DT * 1.5f && lx * lx + ly * ly < (JP_R + 2) * (JP_R + 2)) touch = e->kind;
         }
         tick(DT);
-        if (boss) boss_time += DT;
-        if (hp < hp0) { dmg_all += hp0 - hp; if (boss_touch) { dmg_boss += hp0 - hp; boss_hits++; } }
+        for (int k = 0; k < BK_COUNT; k++) if (boss[k]) boss_time[k] += DT;
+        if (hp < hp0) { dmg_all += hp0 - hp; if (touch >= 0) { dmg_boss[touch] += hp0 - hp; boss_hits[touch]++; } }
+        if (hp < hp0) last_src = touch >= 0 ? touch : BK_COUNT;
+        for (int i = 0; i < MAXE; i++) {
+            int now = en[i].alive && en[i].type == EN_BOSS;
+            if (now && !was[i]) { born[i] = game_t; kind_of[i] = en[i].kind; boss_born[en[i].kind]++; }
+            if (!now && was[i] && state != RESULT) { boss_dead[kind_of[i]]++; boss_life[kind_of[i]] += game_t - born[i]; }
+            was[i] = now;
+        }
         if (level >= 2 && r.t2 < 0) r.t2 = game_t;
         if (level >= 5 && r.t5 < 0) r.t5 = game_t;
         if (level >= 15 && r.t15 < 0) r.t15 = game_t;
     }
+    if (state == RESULT) kill_by[last_src]++;
     r.tcap = ceil_t;   /* el techo real: todo al máximo (deal_cards lo marca) */
     r.end = game_t;
     r.level = level;
@@ -258,6 +311,22 @@ int main(int argc, char **argv) {
     /* SWARM_TRACE: la misma traza que el widget, para comparar al bot con tus partidas
      * (herramientas\comparar_traza.py) */
     if (GetEnvironmentVariableW(L"SWARM_TRACE", trace_path, MAX_PATH) >= MAX_PATH) trace_path[0] = 0;
+    {   /* SWARM_BOSS: todos los jefes de un tipo, como en el widget (simular.ps1 -Jefe) */
+        wchar_t v[8];
+        if (GetEnvironmentVariableW(L"SIM_JUMP_DELAY", v, 8) > 0) jump_delay = (float)_wtoi(v) / 1000;
+        if (GetEnvironmentVariableW(L"SWARM_BOSS", v, 8) > 0 && v[0] >= L'0' && v[0] < L'0' + BK_COUNT) force_kind = v[0] - L'0';
+        if (force_kind >= 0) printf("todos los jefes: tipo %d\n", force_kind);
+        static wchar_t b[128];
+        if (GetEnvironmentVariableW(L"SWARM_BUILD", b, 128) > 0 && b[127] == 0) {
+            build_parse(b);
+            printf("build:");
+            for (int i = 0; i < IT_COUNT; i++) {
+                if (build_avoid[i]) printf(" -%s", ITEM_ID[i]);
+                else if (build_lvl[i]) printf(" %s%d", ITEM_ID[i], build_lvl[i]);
+            }
+            printf("\n");
+        }
+    }
     trace_init();
     if (!dodge) printf("los bots NO esquivan la linea de la embestida\n");
     printf("reaccion del bot: %d ms\n", (int)(REACT * 1000.0f / FPS_MOVE + 0.5f));
@@ -294,9 +363,25 @@ int main(int argc, char **argv) {
         char m[8];
         mmss(m, pct(all_end, na, 0.5f, &g));
         printf("mediana total: %s   (%d partidas; corte a los %d min)\n", m, na, (int)MAX_T / 60);
-        printf("jefe: %.1f golpes por minuto con jefe en juego; %.0f%% del dano recibido\n",
-               boss_time > 0 ? boss_hits * 60 / boss_time : 0, dmg_all > 0 ? 100 * dmg_boss / dmg_all : 0);
-        boss_time = dmg_all = dmg_boss = 0; boss_hits = 0;
+        printf("RES bot=%d p10=%.0f p25=%.0f med=%.0f p75=%.0f p90=%.0f\n", bot_mode + 1, pct(all_end, na, 0.1f, &g),
+               pct(all_end, na, 0.25f, &g), pct(all_end, na, 0.5f, &g), pct(all_end, na, 0.75f, &g), pct(all_end, na, 0.9f, &g));
+        static const char *const KN[BK_COUNT] = { "embestida", "salto" };
+        int deaths = 0;
+        for (int k = 0; k <= BK_COUNT; k++) deaths += kill_by[k];
+        for (int k = 0; k < BK_COUNT; k++) {
+            if (boss_time[k] <= 0) continue;
+            printf("jefe %-9s: %.1f golpes por minuto con el en juego (%.0f min en total); %.0f%% del dano recibido\n",
+                   KN[k], boss_hits[k] * 60 / boss_time[k], boss_time[k] / 60, dmg_all > 0 ? 100 * dmg_boss[k] / dmg_all : 0);
+            printf("    salieron %d, muertos %d (%.0f%%) en %.0f s de media; el golpe final fue suyo en %.0f%% de las muertes\n",
+                   boss_born[k], boss_dead[k], boss_born[k] ? 100.0f * boss_dead[k] / boss_born[k] : 0,
+                   boss_dead[k] ? boss_life[k] / boss_dead[k] : 0, deaths ? 100.0f * kill_by[k] / deaths : 0);
+            printf("RESJEFE bot=%d tipo=%d golpes_min=%.2f dano=%.1f salieron=%d muertos=%d vida=%.1f final=%.1f\n", bot_mode + 1, k,
+                   boss_hits[k] * 60 / boss_time[k], dmg_all > 0 ? 100 * dmg_boss[k] / dmg_all : 0, boss_born[k], boss_dead[k],
+                   boss_dead[k] ? boss_life[k] / boss_dead[k] : 0, deaths ? 100.0f * kill_by[k] / deaths : 0);
+            boss_time[k] = dmg_boss[k] = boss_life[k] = 0; boss_hits[k] = boss_born[k] = boss_dead[k] = 0;
+        }
+        for (int k = 0; k <= BK_COUNT; k++) kill_by[k] = 0;
+        dmg_all = 0;
         if (bot_mode == BOT_PLAYER) {   /* ritmo de las tarjetas */
             printf("\ntarjetas (bot jugador, todos los inicios): segundo en que sale (mediana) y espera desde la anterior\n");
             float prev = 0;

@@ -39,7 +39,7 @@ def pct(v, p):
 
 
 def summary(games):
-    s = {k: [] for k in "dur techo tras grp gap a30 a60 moving dirchg rev/min ccw boss_react boss_side hits_min".split()}
+    s = {k: [] for k in "dur techo tras grp gap a30 a60 moving dirchg rev/min ccw boss_react boss_side jump_react jump_out hits_min".split()}
     hit_type = {}
     for g in games:
         h, rows = g["head"], g["rows"]
@@ -115,11 +115,25 @@ def summary(games):
                 rx, ry = -e[5] + (dash[3] - e[3]), -e[6] + (dash[4] - e[4])   # tu posicion desde el jefe al apuntar
                 side = abs(-rx * dy + ry * dx)
                 s["boss_side"].append(1 if side > 18 else 0)
+        # saltador (fases 10 + la suya: 14 en el aire, 15 al caer): desde que despega (y
+        # aparece el circulo), cuanto tardas en cambiar de teclas, y si al caer quedas
+        # fuera del circulo (38 px); al caer, bx/by es donde cayo visto desde ti
+        for e in ev:
+            if e[1] != "b" or e[2] != 14:
+                continue
+            ms = e[0]
+            keys0 = next((k[2] for k in reversed(keys_ev) if k[0] <= ms), 0)
+            first = next((k for k in keys_ev if ms < k[0] <= ms + 1500 and k[2] != keys0), None)
+            if first:
+                s["jump_react"].append((first[0] - ms) / 1000)
+            land = next((d for d in ev if d[1] == "b" and d[2] == 15 and d[0] > ms), None)
+            if land and land[0] - ms < 1500:
+                s["jump_out"].append(1 if math.hypot(land[5], land[6]) >= 38 else 0)
         if ccw + cw:
             s["ccw"].append(ccw / (ccw + cw))
         s["hits_min"].append(len(g["hits"]) / mins)
         for hh in g["hits"]:
-            k = "jefe" if hh["tipo"] == 3 else "fila" if hh["fila"] else "comun"
+            k = ("saltador" if hh.get("jefe_fase", 0) >= 10 else "embestidor") if hh["tipo"] == 3 else "fila" if hh["fila"] else "comun"
             hit_type[k] = hit_type.get(k, 0) + 1
     return s, hit_type
 
@@ -147,6 +161,12 @@ def main():
                   f" la linea ({len(s['boss_react'])} avisos)")
         if s["boss_side"]:
             print(f"jefe: al embestir ya estas fuera de su camino el {100 * st.mean(s['boss_side']):.0f}% de las veces")
+        if s["jump_react"]:
+            print(f"saltador: cambias de teclas {st.median(s['jump_react']) * 1000:.0f} ms (mediana) despues de que aparece"
+                  f" el circulo ({len(s['jump_react'])} saltos)")
+        if s["jump_out"]:
+            print(f"saltador: al caer estas fuera del circulo el {100 * st.mean(s['jump_out']):.0f}% de las veces"
+                  f" ({len(s['jump_out'])} caidas)")
         print(f"golpes {st.mean(s['hits_min']):.1f}/min: " + ", ".join(f"{k} {100 * v / tot:.0f}%" for k, v in sorted(ht.items())))
 
 

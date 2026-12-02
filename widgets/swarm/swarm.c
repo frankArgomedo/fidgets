@@ -12,8 +12,9 @@
  *   Estados persistentes: elegir ataque (con y sin teclado), jugando, en pausa (con
  *     «nueva partida» y su «¿seguro? clic otra vez»), tarjetas de mejora, resultado
  *     (con y sin récord nuevo). Transitorios: destello del enemigo golpeado (100 ms),
- *     anillo de la onda (300 ms); el parpadeo tras un golpe (0,5 s) solo cambia la
- *     opacidad del jugador. Con animaciones desactivadas, ninguno se ve.
+ *     anillo de la onda (300 ms), anillo al caer el saltador (250 ms); el parpadeo tras
+ *     un golpe (0,5 s) solo cambia la opacidad del jugador, y el saltador se aplasta y se
+ *     estira. Con animaciones desactivadas, ninguno se ve.
  *   Papeles: tiempo del marcador = principal (14 px); «elige tu ataque», la pausa,
  *     «Mejor», «¡nuevo récord!» y «nueva partida» = secundario (12 px); nombre de la
  *     tarjeta y número de su tecla = secundario (11 px); tiempo del resultado =
@@ -37,10 +38,11 @@
  *   Claves del .ini: best = mejor tiempo en segundos (0-1000000; 0 = sin récord). La
  *     partida a medias va aparte, en swarm.sav (widget_save).
  *   Mensajes: —
- *   Colores del juego: COL_PLAYER = tú; COL_ENEMY = los enemigos (el jefe, con el
- *     centro oscuro); COL_GEM = gemas de experiencia y su barra; COL_ATTACK = tus
- *     ataques y los íconos de las tarjetas. Los avisos (línea de la embestida, flechas
- *     del jefe y de las formaciones) van en theme->accent.
+ *   Colores del juego: COL_PLAYER = tú; COL_ENEMY = los enemigos (los jefes, con el
+ *     centro oscuro: el embestidor es un cuadrado y el saltador una cúpula); COL_GEM =
+ *     gemas de experiencia y su barra; COL_ATTACK = tus ataques y los íconos de las
+ *     tarjetas. Los avisos (línea de la embestida, círculo del salto, flechas del jefe y
+ *     de las formaciones) van en theme->accent.
  *   Sonido: —
  *   Origen: mecánicas del género survivors-like (ataque automático, oleadas que crecen,
  *     elegir una mejora al subir de nivel); nombres, ataques y aspecto propios.
@@ -57,6 +59,10 @@
  *                      el tiempo, el nivel y las mejoras (para calibrar la simulación)
  *   SWARM_START = min  empieza en ese minuto (para probar): eliges de una vez las tarjetas
  *                      que tendrías a esa altura; no cuenta para el récord
+ *   SWARM_BUILD = ...  «shot4,wave4,rate3,health3,-speed»: con SWARM_START empiezas con esa
+ *                      build puesta; lo que lleva «-» no sale nunca en las tarjetas; no
+ *                      cuenta para el récord
+ *   SWARM_BOSS = n     todos los jefes de ese tipo (0 embestidor, 1 saltador), para probarlo
  *   SWARM_TRACE = ruta al morir, agrega la traza de la partida (5 veces por segundo: tu
  *                      posición, teclas, enemigos cerca, el grupo y el jefe; y cada golpe)
  *                      para calibrar el bot con tu forma de jugar
@@ -178,7 +184,36 @@ static float ch_speed(float m) { return CH_SPD * (1 + 0.045f * (m > 4 ? m - 4 : 
 
 /* straight = 1: va en línea recta (vx, vy) y desaparece al alejarse (estampida, muro);
  * ch_*: embestida (solo el jefe) */
-typedef struct { float x, y, hp, orb_cd, flash, vx, vy, ch_t, ch_dx, ch_dy, ch_len; int type, alive, wave_id, straight, ch_ph, ch_far, ch_n; } Enemy;
+/* tipos de jefe (ideas/swarm.md): todos son EN_BOSS (tamaño, daño, resistencias, gema
+ * grande); cambia lo que hacen. Salen de una bolsa (next_kind). */
+enum { BK_CHARGE, BK_JUMP, BK_COUNT };
+static const float BK_HP[BK_COUNT] = { 1.0f, 0.85f };   /* vida relativa: el saltador pasa tiempo en el aire */
+/* saltador: camina; cada JP_WALK_T s (si se ve) se aplasta JP_SQUASH_T s y salta: marca un
+ * círculo de JP_R px donde vas a estar en JP_LEAD s si sigues igual (quieto: donde estás),
+ * vuela JP_AIR_T s (no toca ni recibe daño) y cae en el
+ * centro; si sigues dentro, te golpea, y aparta a los enemigos que haya en el círculo.
+ * Rebota: tras JP_REST2_T s vuelve a saltar hacia donde estás ahora, más rápido
+ * (JP_SQUASH2_T, JP_AIR2_T), JP_JUMPS saltos en total; después queda JP_REST_T s quieto.
+ * Fuera de la vista no camina: salta hacia ti de a JP_FAR_LEN px con JP_FAR_REST_T s de
+ * pausa (~97 px/s de media, como el embestidor). */
+enum { JP_SQUASH = 3, JP_AIR, JP_REST };   /* sus fases (caminar = CH_WALK) */
+#define JP_WALK_T     1.5f
+#define JP_SQUASH_T   0.25f
+#define JP_AIR_T      0.9f
+#define JP_REST_T     1.0f
+#define JP_JUMPS      2
+#define JP_SQUASH2_T  0.15f
+#define JP_AIR2_T     0.9f
+#define JP_REST2_T    0.3f
+#define JP_LEAD       0.5f    /* apunta a donde vas a estar en este tiempo si sigues igual */
+#define JP_R          38.0f
+#define JP_FAR_LEN    150.0f
+#define JP_FAR_REST_T 0.3f
+#define JP_RING_T     0.25f   /* anillo al caer (transitorio) */
+
+typedef struct { float x, y, hp, orb_cd, flash, vx, vy, ch_t, ch_dx, ch_dy, ch_len, jx0, jy0, jx1, jy1, fx_t; int type, alive, wave_id, straight, ch_ph, ch_far, ch_n, kind; } Enemy;
+/* el saltador en el aire: ni toca ni recibe daño, y nadie lo empuja */
+static int airborne(const Enemy *e) { return e->type == EN_BOSS && e->kind == BK_JUMP && e->ch_ph == JP_AIR; }
 typedef struct { float x, y, vx, vy, life, dmg; int pierce, alive, last; } Shot;
 typedef struct { float x, y; int xp, big, alive; } Gem;
 static Enemy en[MAXE];
@@ -200,8 +235,45 @@ static short level_t[64];   /* solo prototipo (SWARM_LOG): segundo de cada subid
 static int tr_n, tr_hits, tr_evs;   /* solo prototipo (SWARM_TRACE): ver trace_sample */
 static float tr_acc;
 static int card_item[4], card_n;
+/* bolsa de tipos de jefe: mezclados, salen uno tras otro; al vaciarse se mezclan de nuevo
+ * sin repetir el último. Así el primero puede ser cualquiera y una partida larga ve todos
+ * antes de repetir. force_kind (SWARM_BOSS, prototipo) fija uno para probarlo. */
+static int bag[BK_COUNT], bag_n, last_kind = -1, force_kind = -1;
 static int armed;      /* «nueva partida» pulsado una vez: el segundo clic la empieza */
-static int unranked;   /* empezó más adelante (SWARM_START): no va a récord */
+static int unranked;   /* empezó más adelante o con la build fijada (SWARM_START, SWARM_BUILD): no va a récord */
+/* SWARM_BUILD (prototipo, para probar y analizar): «shot4,wave4,rate3,health3,-speed».
+ * Cada nombre con nivel (sin número, 5) es una mejora que quieres; con «-», una que no
+ * debe salir nunca en las tarjetas. Con SWARM_START empiezas con esa build puesta (sin
+ * elegir tarjetas); sin él, solo cuenta lo que lleva «-». El simulador la usa también
+ * para que el bot elija esas tarjetas primero. */
+static const char *const ITEM_ID[IT_COUNT] = { "shot", "aura", "orbit", "wave", "dmg", "rate", "area", "speed", "magnet", "health" };
+static int build_lvl[IT_COUNT], build_avoid[IT_COUNT], build_set, build_used;
+
+static int owned(int first, int last);
+static void build_parse(const wchar_t *s) {
+    while (*s) {
+        int avoid = 0, n = 0, l = 5;
+        char name[12];
+        while (*s == L',' || *s == L' ') s++;
+        if (*s == L'-') { avoid = 1; s++; }
+        while (*s && *s != L',' && !(*s >= L'0' && *s <= L'9') && n < 11) name[n++] = (char)*s++;
+        name[n] = 0;
+        if (*s >= L'0' && *s <= L'9') { l = *s++ - L'0'; if (l < 1) l = 1; if (l > MAX_LEVEL) l = MAX_LEVEL; }
+        while (*s && *s != L',') s++;
+        for (int i = 0; i < IT_COUNT; i++) if (n && lstrcmpA(name, ITEM_ID[i]) == 0) {
+            if (avoid) build_avoid[i] = 1; else { build_lvl[i] = l; build_set = 1; }
+            build_used = 1;
+        }
+    }
+}
+
+/* con SWARM_START: la build fijada, sin pasar del tope de ataques y pasivas */
+static void build_apply(void) {
+    for (int i = 0; i < IT_COUNT; i++) if (build_lvl[i] > lvl[i]) {
+        if (!lvl[i] && (i < N_ATTACKS ? owned(0, N_ATTACKS) >= MAX_ATTACKS : owned(N_ATTACKS, IT_COUNT) >= MAX_PASSIVES)) continue;
+        lvl[i] = build_lvl[i];
+    }
+}
 
 static float view_r(void) { return sqrtf((float)(W * W + H * H)) / 2; }   /* centro -> esquina */
 static int cap_visible(void) {   /* 15 % de cobertura con enemigos de 12 px: 54 */
@@ -242,6 +314,18 @@ static float tail_acc;
 #define DMG_B 0.001f
 static float dmg_curve(float m) { return expf(DMG_A * m + DMG_B * m * m); }
 
+static int next_kind(void) {
+    if (force_kind >= 0) return last_kind = force_kind;
+    if (bag_n == 0) {
+        for (int i = 0; i < BK_COUNT; i++) bag[i] = i;
+        for (int i = BK_COUNT - 1; i > 0; i--) { int j = (int)(rnd() % (unsigned)(i + 1)); int t = bag[i]; bag[i] = bag[j]; bag[j] = t; }
+        bag_n = BK_COUNT;
+        if (bag[bag_n - 1] == last_kind) { int t = bag[0]; bag[0] = bag[bag_n - 1]; bag[bag_n - 1] = t; }
+    }
+    return last_kind = bag[--bag_n];
+}
+
+static void log_line(const char *b, int n);
 static void spawn(int type, int on_screen) {
     for (int i = 0; i < MAXE; i++) if (!en[i].alive) {
         Enemy *e = &en[i];
@@ -251,7 +335,15 @@ static void spawn(int type, int on_screen) {
         e->x = px + cosf(a) * d; e->y = py + sinf(a) * d;
         e->type = type; e->alive = 1; e->flash = 0; e->orb_cd = 0; e->wave_id = -1; e->straight = 0;
         e->ch_ph = CH_WALK; e->ch_t = 2; e->ch_far = 0;   /* la primera embestida, ~2 s después de verse */
+        e->kind = BK_CHARGE; e->fx_t = 0;
         e->hp = EN_HP[type] * hp_curve(game_t / 60);
+        if (type == EN_BOSS) {
+            e->kind = next_kind();
+            e->hp *= BK_HP[e->kind];
+            static const char *const KN[BK_COUNT] = { "embestida", "salto" };   /* registro (prototipo) */
+            char b[64];
+            log_line(b, wsprintfA(b, "  jefe=%s segundo=%d\r\n", KN[e->kind], (int)game_t));
+        }
         return;
     }
 }
@@ -276,6 +368,7 @@ static void drop_gem(float x, float y, int xpv, int big) {
 }
 
 static void hurt(Enemy *e, float dmg) {
+    if (airborne(e)) return;
     e->hp -= dmg;
     e->flash = widget_reduce_motion() ? 0 : 0.1f;
     if (e->hp <= 0) { e->alive = 0; drop_gem(e->x, e->y, EN_XP[e->type], e->type == EN_BOSS); }
@@ -292,7 +385,7 @@ static void deal_cards(void) {
     int cand[IT_COUNT], nc = 0;
     int atk = owned(0, N_ATTACKS), pas = owned(N_ATTACKS, IT_COUNT);
     for (int i = 0; i < IT_COUNT; i++) {
-        if (lvl[i] >= MAX_LEVEL) continue;
+        if (lvl[i] >= MAX_LEVEL || build_avoid[i]) continue;
         if (!lvl[i] && (i < N_ATTACKS ? atk >= MAX_ATTACKS : pas >= MAX_PASSIVES)) continue;
         cand[nc++] = i;
     }
@@ -343,6 +436,7 @@ static void begin(int attack) {
     lvl[attack] = 1;
     start_attack = attack;
     px = py = 0; hp = hp_max(); invuln = 0; game_t = 0; spawn_acc = 0; ceil_t = -1;
+    bag_n = 0; last_kind = -1;
     tr_n = tr_hits = tr_evs = 0; tr_acc = 0;
     /* ventanas (ideas/swarm.md): mismo reparto para todos, distinto en cada partida */
     t_fast = frange(90, 150); t_slow = frange(210, 270);
@@ -350,7 +444,7 @@ static void begin(int attack) {
     surge_end = frange(25, 45); calm_end = surge_end + frange(8, 12);
     shot_cd = aura_cd = wave_cd = 0; orb_ang = 0; wave_t = -1; wave_id = 0;
     level = 1; xp = 0; pending = 0; paused = 0; new_record = 0; tail_acc = 0;
-    unranked = start_min != 0; armed = 0;
+    unranked = start_min != 0 || build_used; armed = 0;
     if (fill) {
         lvl[IT_SHOT] = lvl[IT_AURA] = lvl[IT_ORBIT] = 3;
         for (int i = 0; i < cap_visible(); i++) spawn(pick_type(), 1);
@@ -365,7 +459,8 @@ static void begin(int attack) {
         int target = 1 + (int)(game_t / 16);   /* nivel típico a esa altura (simulación: ~1 cada 16 s) */
         if (target > 63) target = 63;
         while (level < target) { level++; level_t[level] = (short)game_t; pending++; }
-        deal_cards();   /* una tras otra (choose sigue mientras queden); el reloj no corre hasta terminar */
+        if (build_set) { build_apply(); pending = 0; hp = hp_max(); }   /* SWARM_BUILD: ya elegidas */
+        else deal_cards();   /* una tras otra (choose sigue mientras queden); el reloj no corre hasta terminar */
     }
     widget_redraw();
 }
@@ -382,7 +477,7 @@ static void log_line(const char *b, int n) {
 
 /* una línea por partida terminada */
 static void log_run(void) {
-    static const char *const ID[IT_COUNT] = { "shot", "aura", "orbit", "wave", "dmg", "rate", "area", "speed", "magnet", "health" };
+    const char *const *ID = ITEM_ID;
     if (!log_path[0]) return;
     char b[256];
     int c = ceil_t < 0 ? -1 : (int)ceil_t;
@@ -423,6 +518,9 @@ static char *tr_buf;   /* para escribir el archivo */
 #define TR_BUF 65536
 static unsigned char tr_bph_last[MAXE];
 static short tr_clamp(float v);
+/* fase del jefe para la traza: embestidor 0 camina, 1 apunta, 2 embiste, 3 lejos;
+ * saltador 10 camina, 13 se aplasta, 14 en el aire, 15 quieto tras caer */
+static unsigned char boss_code(const Enemy *e) { return (unsigned char)(e->kind == BK_JUMP ? 10 + e->ch_ph : e->ch_far ? 3 : e->ch_ph); }
 
 /* una vez, al abrir: sin SWARM_TRACE (o si no hay memoria) no graba nada */
 static void trace_init(void) {
@@ -449,7 +547,7 @@ static void trace_events(void) {
     }
     for (int i = 0; i < MAXE; i++) {
         Enemy *e = &en[i];
-        unsigned char ph = (unsigned char)(!e->alive || e->type != EN_BOSS ? 255 : e->ch_far ? 3 : e->ch_ph);
+        unsigned char ph = (unsigned char)(!e->alive || e->type != EN_BOSS ? 255 : boss_code(e));
         if (ph != tr_bph_last[i] && tr_evs < TR_EV_MAX) {
             TraceEv *v = &tr_ev[tr_evs++];
             v->ms = (int)(game_t * 1000); v->x = tr_clamp(px); v->y = tr_clamp(py); v->kind = 'b'; v->val = ph;
@@ -477,7 +575,7 @@ static void trace_sample(float dt) {
         n30 += g < 30; n60 += g < 60; n120 += g < 120;
         if (en[i].type == EN_BOSS) {
             if (r->bx == TR_NONE || fabsf(dx) + fabsf(dy) < abs(r->bx) + abs(r->by)) {
-                r->bx = tr_clamp(dx); r->by = tr_clamp(dy); r->bph = (unsigned char)(en[i].ch_far ? 3 : en[i].ch_ph);
+                r->bx = tr_clamp(dx); r->by = tr_clamp(dy); r->bph = boss_code(&en[i]);
             }
         } else if (!en[i].straight && d < 170) { cx += dx; cy += dy; m++; }
     }
@@ -491,7 +589,7 @@ static void trace_hit(const Enemy *e) {
     TraceHit *h = &tr_hit[tr_hits++];
     h->t = (short)(game_t * 10); h->x = tr_clamp(e->x - px); h->y = tr_clamp(e->y - py);
     h->type = (unsigned char)e->type; h->straight = (unsigned char)e->straight;
-    h->bph = (unsigned char)(e->type == EN_BOSS ? (e->ch_far ? 3 : e->ch_ph) : 255);
+    h->bph = (unsigned char)(e->type == EN_BOSS ? boss_code(e) : 255);
 }
 
 static void trace_write(void) {
@@ -547,6 +645,7 @@ static void fire(void) {
         for (int i = 0; i < MAXE; i++) if (en[i].alive) {
             int dup = 0;
             for (int j = 0; j < nt; j++) dup |= t[j] == &en[i];
+            if (airborne(&en[i])) continue;
             float dx = en[i].x - px, dy = en[i].y - py, d = dx * dx + dy * dy;
             if (!dup && d < bd) { bd = d; b = &en[i]; }
         }
@@ -592,7 +691,7 @@ static Enemy *place(int type, float x, float y, float vx, float vy) {
         Enemy *e = &en[i];
         e->x = x; e->y = y; e->vx = vx; e->vy = vy; e->straight = vx != 0 || vy != 0;
         e->type = type; e->alive = 1; e->flash = 0; e->orb_cd = 0; e->wave_id = -1;
-        e->ch_ph = CH_WALK; e->ch_t = 2; e->ch_far = 0;
+        e->ch_ph = CH_WALK; e->ch_t = 2; e->ch_far = 0; e->kind = BK_CHARGE; e->fx_t = 0;
         e->hp = EN_HP[type] * hp_curve(game_t / 60);
         return e;
     }
@@ -686,6 +785,7 @@ static void tick(float dt) {
     for (int i = 0; i < MAXE; i++) if (en[i].alive) {
         Enemy *e = &en[i];
         if (e->flash > 0) e->flash -= dt;
+        if (e->fx_t > 0) e->fx_t -= dt;
         if (e->orb_cd > 0) e->orb_cd -= dt;
         float dx = px - e->x, dy = py - e->y, d = sqrtf(dx * dx + dy * dy) + 0.001f;
         if (e->straight) {
@@ -714,8 +814,51 @@ static void tick(float dt) {
             continue;
         }
         float v = en_speed(e->type, m), ux = dx / d, uy = dy / d;
-        if (e->type == EN_BOSS) {   /* embestida: se para, marca la dirección y se lanza */
-            int seen = fabsf(dx) < W / 2.0f && fabsf(dy) < H / 2.0f;   /* su centro está en la pantalla */
+        int seen = fabsf(dx) < W / 2.0f && fabsf(dy) < H / 2.0f;   /* su centro está en la pantalla */
+        if (e->type == EN_BOSS && e->kind == BK_JUMP) {   /* salto: se aplasta, marca dónde cae y salta */
+            e->ch_t -= dt;
+            if (e->ch_ph == CH_WALK && (e->ch_t <= 0 || !seen)) {
+                e->ch_ph = JP_SQUASH; e->ch_t = JP_SQUASH_T; e->ch_n = seen ? JP_JUMPS : 1;
+            } else if (e->ch_ph == JP_SQUASH && e->ch_t <= 0) {
+                /* a la vista cae donde vas a estar si sigues igual (quieto, donde estás); lejos, hacia ti */
+                e->ch_far = !seen;
+                e->jx0 = e->x; e->jy0 = e->y;
+                if (seen) {
+                    float lx = 0, ly = 0;
+                    if (mx || my) { float n = sqrtf(mx * mx + my * my); lx = mx / n * speed() * JP_LEAD; ly = my / n * speed() * JP_LEAD; }
+                    e->jx1 = px + lx; e->jy1 = py + ly;
+                } else { e->jx1 = e->x + ux * fminf(d, JP_FAR_LEN); e->jy1 = e->y + uy * fminf(d, JP_FAR_LEN); }
+                e->ch_len = e->ch_far || e->ch_n == JP_JUMPS ? JP_AIR_T : JP_AIR2_T;   /* lo que dura este salto */
+                e->ch_ph = JP_AIR; e->ch_t = e->ch_len; e->ch_n--;
+            } else if (e->ch_ph == JP_AIR) {
+                float k = e->ch_t > 0 ? 1 - e->ch_t / e->ch_len : 1;
+                e->x = e->jx0 + (e->jx1 - e->jx0) * k; e->y = e->jy0 + (e->jy1 - e->jy0) * k;
+                if (e->ch_t <= 0) {   /* cae: golpea si sigues en el círculo y aparta a los que estén dentro */
+                    e->ch_ph = JP_REST; e->ch_t = e->ch_far ? JP_FAR_REST_T : e->ch_n > 0 ? JP_REST2_T : JP_REST_T;
+                    e->fx_t = widget_reduce_motion() ? 0 : JP_RING_T;
+                    for (int k2 = 0; k2 < MAXE; k2++) {
+                        Enemy *o = &en[k2];
+                        if (!o->alive || o == e || o->straight || o->type == EN_BOSS) continue;
+                        float ox = o->x - e->x, oy = o->y - e->y, od = sqrtf(ox * ox + oy * oy);
+                        float edge = JP_R + EN_SIZE[o->type] / 2;
+                        if (od >= edge) continue;
+                        if (od < 0.01f) { float a = frand() * 2 * PI; ox = cosf(a); oy = sinf(a); od = 1; }
+                        o->x = e->x + ox / od * edge; o->y = e->y + oy / od * edge;
+                    }
+                    float lx = px - e->x, ly = py - e->y;
+                    if (lx * lx + ly * ly < JP_R * JP_R && invuln <= 0 && !fill) {
+                        hp -= EN_DMG[e->type] * edmg;
+                        invuln = 0.5f;
+                        trace_hit(e);
+                        if (hp <= 0) { game_over(); return; }
+                    }
+                }
+            } else if (e->ch_ph == JP_REST && e->ch_t <= 0) {
+                if (!e->ch_far && e->ch_n > 0) { e->ch_ph = JP_SQUASH; e->ch_t = JP_SQUASH2_T; }   /* rebota */
+                else { e->ch_ph = CH_WALK; e->ch_t = JP_WALK_T; }
+            }
+            if (e->ch_ph != CH_WALK) v = 0;
+        } else if (e->type == EN_BOSS) {   /* embestida: se para, marca la dirección y se lanza */
             e->ch_t -= dt;
             if (e->ch_far && seen && e->ch_ph != CH_WALK) {   /* volvió a la vista: corta y camina */
                 e->ch_far = 0; e->ch_ph = CH_WALK; e->ch_t = 2;
@@ -739,7 +882,7 @@ static void tick(float dt) {
         if (lvl[IT_AURA] == 5 && d < aura_r && e->ch_ph != CH_DASH) v *= 1 - 0.3f * resist(e->type);
         e->x += ux * v * dt; e->y += uy * v * dt;
         float rr = EN_SIZE[e->type] / 2 + 6;
-        if (d < rr && invuln <= 0 && !fill) {
+        if (d < rr && invuln <= 0 && !fill && !airborne(e)) {
             hp -= EN_DMG[e->type] * edmg;
             invuln = 0.5f;
             trace_hit(e);
@@ -756,6 +899,7 @@ static void tick(float dt) {
         /* el jefe embistiendo empuja y nadie lo empuja */
         int si = en[i].ch_ph == CH_DASH, sj = en[j].ch_ph == CH_DASH;
         if (si && sj) continue;
+        if (airborne(&en[i]) || airborne(&en[j])) continue;
         float d = sqrtf(d2), push = (md - d) * (si || sj ? 1 : 0.5f);
         dx /= d; dy /= d;
         if (!si) { en[i].x -= dx * push; en[i].y -= dy * push; }
@@ -769,7 +913,7 @@ static void tick(float dt) {
         s->x += s->vx * dt; s->y += s->vy * dt; s->life -= dt;
         if (s->life <= 0) { s->alive = 0; continue; }
         float sr = 2 * area_mul();
-        for (int k = 0; k < MAXE; k++) if (en[k].alive && k != s->last) {
+        for (int k = 0; k < MAXE; k++) if (en[k].alive && k != s->last && !airborne(&en[k])) {
             float dx = en[k].x - s->x, dy = en[k].y - s->y, r = EN_SIZE[en[k].type] / 2 + sr;
             if (dx * dx + dy * dy > r * r) continue;
             hurt(&en[k], s->dmg);
@@ -864,6 +1008,41 @@ static void diamond(float cx, float cy, float h, Color c) {
     gfx_poly(p, 4, c);
 }
 
+/* medio óvalo con la base plana (base en cy + ry / 2); gfx_poly admite hasta 8 vértices */
+static void dome(float cx, float cy, float rx, float ry, Color c) {
+    float p[16];
+    for (int i = 0; i <= 7; i++) {
+        float a = PI + i * PI / 7;
+        p[i * 2] = cx + cosf(a) * rx; p[i * 2 + 1] = cy + ry / 2 + sinf(a) * ry;
+    }
+    gfx_poly(p, 8, c);
+}
+
+static void oval(float cx, float cy, float rx, float ry, Color c) {
+    float p[16];
+    for (int i = 0; i < 8; i++) { float a = i * 2 * PI / 8; p[i * 2] = cx + cosf(a) * rx; p[i * 2 + 1] = cy + sinf(a) * ry; }
+    gfx_poly(p, 8, c);
+}
+
+/* el saltador: una cúpula (algo que rebota). Se aplasta antes de saltar y al caer, y se
+ * estira en el aire (decorativo: con animaciones desactivadas, no); en el aire va más
+ * alto que su sombra y tenue */
+static void draw_jumper(const Enemy *e, Color c) {
+    float x = sx(e->x), y = sy(e->y), kx = 1, ky = 1, lift = 0;
+    int motion = !widget_reduce_motion();
+    if (e->ch_ph == JP_AIR) {
+        float k = e->ch_t > 0 ? 1 - e->ch_t / e->ch_len : 1;
+        lift = sinf(PI * k) * 22;
+        if (motion) { kx = 0.85f; ky = 1.2f; }
+        c = color_alpha(c, (int)(c >> 24) * 3 / 5);
+    } else if (motion && (e->ch_ph == JP_SQUASH || (e->ch_ph == JP_REST && e->fx_t > JP_RING_T - 0.12f))) {
+        kx = 1.25f; ky = 0.7f;
+    }
+    float rx = 13 * kx, ry = 18 * ky, base = y + 9;   /* la base queda en el suelo */
+    dome(x, base - ry / 2 - lift, rx, ry, c);
+    dome(x, base - 4 - (ry - 7) / 2 - lift, rx - 4, ry - 7, gc(color_alpha(color_mix(COL_ENEMY, theme->ink, 0.55f), (int)(c >> 24))));
+}
+
 static void draw_enemy(const Enemy *e) {
     float x = sx(e->x), y = sy(e->y), s = EN_SIZE[e->type];
     Color c = gc(e->flash > 0 ? color_mix(COL_ENEMY, COL_PLAYER, 0.6f) : COL_ENEMY);
@@ -873,7 +1052,9 @@ static void draw_enemy(const Enemy *e) {
     case EN_BASIC: tri(x, y, a, s, s * 0.5f, c); break;
     case EN_FAST:  tri(x, y, a, s * 1.2f, s * 0.3f, c); break;
     case EN_SLOW:  square(x, y, s / 2, c); break;
-    case EN_BOSS:  square(x, y, s / 2, c); square(x, y, s / 2 - 4, gc(color_mix(COL_ENEMY, theme->ink, 0.55f))); break;
+    case EN_BOSS:
+        if (e->kind == BK_JUMP) { draw_jumper(e, c); break; }
+        square(x, y, s / 2, c); square(x, y, s / 2 - 4, gc(color_mix(COL_ENEMY, theme->ink, 0.55f))); break;
     }
 }
 
@@ -885,7 +1066,7 @@ static void boss_arrow(void) {
         float lim = MARGIN + 6, kx = (W / 2.0f - lim) / (fabsf(ca) + 1e-4f), ky = (H / 2.0f - lim) / (fabsf(sa) + 1e-4f);
         float k = kx < ky ? kx : ky;
         /* aviso: no es un enemigo; late (más grande) con cada embestida con que se acerca */
-        int big = en[i].ch_ph == CH_DASH;
+        int big = en[i].ch_ph == CH_DASH || airborne(&en[i]);
         tri(W / 2.0f + ca * k, H / 2.0f + sa * k, a, big ? 15 : 11, big ? 7 : 5, gc(theme->accent));
     }
 }
@@ -990,7 +1171,21 @@ static void draw(void) {
         for (float k = EN_SIZE[EN_BOSS] / 2 + 4; k < len; k += 8)
             gfx_circle(x + en[i].ch_dx * k, y + en[i].ch_dy * k, 1.5f, gc(theme->accent));
     }
-    for (int i = 0; i < MAXE; i++) if (en[i].alive) draw_enemy(&en[i]);
+    /* aviso de salto: círculo de puntos donde va a caer, que se llena como cuenta regresiva
+     * (información); la sombra del saltador en el suelo, bajo él (decorativa) */
+    for (int i = 0; i < MAXE; i++) if (en[i].alive && airborne(&en[i])) {
+        float x = sx(en[i].jx1), y = sy(en[i].jy1), k = en[i].ch_t > 0 ? 1 - en[i].ch_t / en[i].ch_len : 1;
+        gfx_circle(x, y, JP_R * k, gc(color_alpha(theme->accent, 45)));
+        ring(x, y, JP_R, 1.5f, gc(theme->accent));
+        oval(sx(en[i].x), sy(en[i].y) + 7, 10, 4, gc(color_alpha(theme->ink, 150)));
+    }
+    for (int i = 0; i < MAXE; i++) if (en[i].alive && !airborne(&en[i])) draw_enemy(&en[i]);
+    for (int i = 0; i < MAXE; i++) if (en[i].alive && airborne(&en[i])) draw_enemy(&en[i]);   /* encima de todos */
+    /* al caer el saltador: un anillo que se abre (transitorio, ~250 ms) */
+    for (int i = 0; i < MAXE; i++) if (en[i].alive && en[i].type == EN_BOSS && en[i].fx_t > 0) {
+        float k = 1 - en[i].fx_t / JP_RING_T;
+        ring(sx(en[i].x), sy(en[i].y), JP_R + k * 10, 1.2f, gc(color_alpha(COL_ENEMY, (int)(200 * (1 - k)))));
+    }
     float cx = W / 2.0f, cy = H / 2.0f;
     if (lvl[IT_AURA]) {
         float r = AURA_R[lvl[IT_AURA] - 1] * area_mul();
@@ -1107,12 +1302,12 @@ static void focus(int f) { focused = f; if (!f) pause_game(); widget_redraw(); }
 /* Una partida dura minutos: al cerrar (clic central, Ctrl+Alt+Q, apagar la PC) se guarda
  * y al reabrir queda en pausa. Todo lo que la partida necesita para seguir, en orden;
  * SAVE_VERSION sube si cambia la lista o un tipo. */
-#define SAVE_VERSION 1
+#define SAVE_VERSION 2
 #define SAVE_VARS(X) X(lvl) X(en) X(sh) X(gm) X(state) X(start_attack) X(unranked) \
     X(px) X(py) X(hp) X(invuln) X(game_t) X(spawn_acc) X(next_boss) X(ceil_t) \
     X(shot_cd) X(aura_cd) X(orb_ang) X(wave_cd) X(wave_t) X(t_fast) X(t_slow) X(next_form) \
     X(surge_end) X(calm_end) X(warn_t) X(warn_a) X(last_form) X(wave_id) X(level) X(xp) \
-    X(pending) X(level_t) X(card_item) X(card_n) X(tail_acc)
+    X(pending) X(level_t) X(card_item) X(card_n) X(tail_acc) X(bag) X(bag_n) X(last_kind)
 #define SAVE_SIZE(v) + sizeof v
 enum { SAVE_BYTES = 0 SAVE_VARS(SAVE_SIZE) };
 /* fijo, no en la pila: un arreglo de más de 4 KB en la pila necesita el sondeo de pila
@@ -1139,7 +1334,10 @@ static int save_ok(void) {
     for (int i = 0; i < card_n && i < 4; i++) if (card_item[i] < 0 || card_item[i] >= IT_COUNT) return 0;
     if (card_n < 0 || card_n > N_CARDS) return 0;
     for (int i = 0; i < MAXE; i++)
-        if (en[i].alive && (en[i].type < 0 || en[i].type >= EN_TYPES || !sane(en[i].x) || !sane(en[i].y))) return 0;
+        if (en[i].alive && (en[i].type < 0 || en[i].type >= EN_TYPES || en[i].kind < 0 || en[i].kind >= BK_COUNT
+                            || !sane(en[i].x) || !sane(en[i].y))) return 0;
+    if (bag_n < 0 || bag_n > BK_COUNT) return 0;
+    for (int i = 0; i < BK_COUNT; i++) if (bag[i] < 0 || bag[i] >= BK_COUNT) return 0;
     for (int i = 0; i < MAXP; i++) if (sh[i].alive && (!sane(sh[i].x) || !sane(sh[i].y))) return 0;
     for (int i = 0; i < MAXG; i++) if (gm[i].alive && (!sane(gm[i].x) || !sane(gm[i].y))) return 0;
     return 1;
@@ -1170,6 +1368,11 @@ static void init(void) {
     if (GetEnvironmentVariableW(L"SWARM_START", v, 8) > 0)
         for (int i = 0; v[i] >= L'0' && v[i] <= L'9' && start_min < 30; i++) start_min = start_min * 10 + (v[i] - L'0');
     if (start_min > 30) start_min = 30;
+    {
+        static wchar_t b[128];
+        if (GetEnvironmentVariableW(L"SWARM_BUILD", b, 128) > 0 && b[127] == 0) build_parse(b);
+    }
+    if (GetEnvironmentVariableW(L"SWARM_BOSS", v, 8) > 0 && v[0] >= L'0' && v[0] < L'0' + BK_COUNT) force_kind = v[0] - L'0';
     best = cfg_get_range(L"best", 0, 0, 1000000);
     load_game();
 }
