@@ -1113,7 +1113,7 @@ nivel (768 partidas por nivel, las mismas en todos) y mide lo mismo que en tus t
 | 1 | Bots con todo como parámetro | hecho (más el bot 4, que aguanta la reacción humana) |
 | 2 | Bot «tú» calibrado con tus trazas | hecho: el «tú» (diferencia 0,66; dura ~11:10) |
 | 3 | Jugador típico | hecho, sintético: típico 6:25 de promedio y flojo 4:29 (sin trazas de otras personas) |
-| 4 | Techo humano | en curso: con 200 ms, ~13:20 de promedio (tres búsquedas llegan ahí); corriendo las de 150 y 250 ms y reflejos perfectos (`period=22,lag=0,jump=0`), desde la mejor (c) |
+| 4 | Techo humano | en curso: techo por reacción (desde la mejor, c; 768 partidas nuevas): 150 ms 13:37 (mediana 14:18), 200 ms 13:35 (14:08), 250 ms 9:22 (10:39). Falta terminar reflejos perfectos (`period=22,lag=0,jump=0`): quedó en la generación 21 de 30 (mejor vista 17:19), retomar con `--desde` esta estimación y `--sigma 0.124 --gens 10`: `l_horizon=0.3547,l_safe=70.53,l_danger=0.9925,l_hit=16.83,l_jump=6460,l_gem=2.405,l_atk=7.706,l_orbit_d=50.78,l_orbit=1.908,l_tan=8.556,l_keep=2.154,l_still=1.662,boss_w=5.734,gem_r=159,mass_r=217.5` |
 | 5 | Repetir las pruebas de jefes y de la partida con los tres | falta |
 | 6 | Decidir vida del saltador, pasivas e imán, cierre de las ~12 min | falta |
 | 7 | Vórtice | falta |
