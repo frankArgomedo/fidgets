@@ -170,4 +170,5 @@ def main():
         print(f"golpes {st.mean(s['hits_min']):.1f}/min: " + ", ".join(f"{k} {100 * v / tot:.0f}%" for k, v in sorted(ht.items())))
 
 
-main()
+if __name__ == "__main__":
+    main()

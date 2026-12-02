@@ -1,4 +1,4 @@
-"""Busca los pesos del bot 4 de swarm_sim (el que mira adelante) que más duran, con
+r"""Busca los pesos del bot 4 de swarm_sim (el que mira adelante) que más duran, con
 límites humanos fijos: la base del techo humano (ideas/swarm.md, «Con qué jugador se
 calibra»). Herramienta de desarrollo; el widget no la necesita.
 
@@ -12,8 +12,12 @@ Uso:
   python herramientas/buscar_estrategia.py --salida carpeta
          [--humano "lag=200,jump=150"] [--desde "l_tan=2,l_orbit=1"] [--gens 40]
          [--pop 14] [--partidas 20] [--semilla 1] [--fijos "cards=2"]
+         [--objetivo parecido [--trazas %APPDATA%\fidgets\swarm_trazas.txt]]
 --partidas es por ataque inicial (4 ataques). --desde fija el punto de partida (lo que
 no se nombra, el valor por defecto del simulador). --fijos deja valores sin buscar.
+--objetivo parecido busca el bot «tú»: el que más se parece a tus trazas (SWARM_TRACE)
+en lo que mide comparar_traza.py (SIMIL, abajo), en vez del que más dura; conviene
+--partidas 4 (cada estrategia graba y lee sus trazas).
 Escribe en la carpeta: busqueda.csv (cada generación) y mejor.txt (la estrategia final
 y su evaluación).
 """
@@ -99,10 +103,10 @@ class Workers:
                                  text=True, encoding="utf-8", errors="replace", bufsize=1)
             self.procs.append(p); self.free.put(p)
 
-    def run(self, strat, games, seed):
+    def run(self, strat, games, seed, trace=None):
         p = self.free.get()
         try:
-            p.stdin.write(f"{seed} {games} {strat or '-'}\n"); p.stdin.flush()
+            p.stdin.write(f"{seed} {games} {strat or '-'}" + (f" {trace}" if trace else "") + "\n"); p.stdin.flush()
             line = p.stdout.readline()
         finally:
             self.free.put(p)
@@ -127,6 +131,88 @@ def evaluate_split(pool, sims, strats, games, seed):
     return res
 
 
+# --- objetivo «parecido»: el bot «tú» (paso 2 del plan, ideas/swarm.md) ---
+# Se compara lo que resume comparar_traza.py de las trazas del bot con lo de tus trazas.
+# Cada medida: (nombre, tolerancia, peso). La tolerancia es cuánto de diferencia cuenta
+# como «una unidad» de diferencia; la nota es el promedio de (diferencia/tolerancia)² por
+# peso, y la búsqueda la minimiza. Quedan fuera las reacciones al jefe (cuánto tardas
+# en pulsar tras la línea o el círculo): esas las fijan los límites humanos, no la
+# estrategia.
+SIMIL = [
+    ("dur", 90, 1),          # duración mediana de las partidas desde cero (s)
+    ("techo", 60, 1),        # build completa (s)
+    ("tras", 45, 1),         # cuánto duras tras la build (s)
+    ("grp_p25", 8, 1), ("grp_med", 8, 1), ("grp_p75", 8, 1),   # distancia al centro del grupo (px)
+    ("gap_p10", 4, 1), ("gap_p25", 4, 1), ("gap_med", 4, 1),   # hueco al enemigo más cercano (px)
+    ("a30", 0.25, 1), ("a60", 0.8, 1),                         # enemigos a <30 y <60 px
+    ("moving", 0.05, 1),     # fracción del tiempo con alguna tecla
+    ("dirchg", 25, 0.5),     # cambios de teclas por minuto (el bot decide cada 175 ms: pesa menos)
+    ("rev", 4, 1),           # inversiones del giro alrededor del grupo por minuto
+    ("ccw", 0.08, 1),        # fracción del giro antihorario
+    ("boss_side", 0.10, 1),  # fuera de la línea del embestidor al embestir
+    ("jump_out", 0.06, 1),   # fuera del círculo del saltador al caer
+    ("hits_min", 0.6, 1),    # golpes por minuto
+    ("hit_emb", 0.03, 1), ("hit_salt", 0.03, 1),               # parte de los golpes del embestidor y del saltador
+]
+
+
+def trace_metrics(games):
+    """las medidas de SIMIL para unas partidas leídas con comparar_traza.read"""
+    sys.path.insert(0, os.path.join(ROOT, "herramientas"))
+    import comparar_traza as ct
+    s, ht = ct.summary(games)
+    full = [g for g in games if g["head"].get("desde_min", "0") == "0"]
+    durs = [int(g["head"]["segundos"]) for g in full]
+    techos = [int(g["head"]["techo"]) for g in full if int(g["head"]["techo"]) >= 0]
+    tras = [int(g["head"]["segundos"]) - int(g["head"]["techo"]) for g in full if int(g["head"]["techo"]) >= 0]
+    tot = sum(ht.values()) or 1
+    mean = lambda v: float(np.mean(v)) if v else float("nan")
+    med = lambda v: float(np.median(v)) if v else float("nan")
+    return {
+        "dur": med(durs), "techo": med(techos), "tras": med(tras),
+        "grp_p25": ct.pct(s["grp"], .25), "grp_med": ct.pct(s["grp"], .5), "grp_p75": ct.pct(s["grp"], .75),
+        "gap_p10": ct.pct(s["gap"], .1), "gap_p25": ct.pct(s["gap"], .25), "gap_med": ct.pct(s["gap"], .5),
+        "a30": mean(s["a30"]), "a60": mean(s["a60"]), "moving": mean(s["moving"]), "dirchg": mean(s["dirchg"]),
+        "rev": mean(s["rev/min"]), "ccw": mean(s["ccw"]), "boss_side": mean(s["boss_side"]),
+        "jump_out": mean(s["jump_out"]), "hits_min": mean(s["hits_min"]),
+        "hit_emb": ht.get("embestidor", 0) / tot, "hit_salt": ht.get("saltador", 0) / tot,
+    }
+
+
+def simil_score(bot, you):
+    """nota de diferencia (0 = igual; más es peor) y la diferencia de cada medida en tolerancias"""
+    z, num, den = {}, 0.0, 0.0
+    for name, tol, wt in SIMIL:
+        if math.isnan(you[name]):
+            continue
+        d = (bot[name] - you[name]) / tol if not math.isnan(bot[name]) else 3.0   # le falta la medida: como 3 tolerancias
+        z[name] = d
+        num += wt * d * d; den += wt
+    return num / den, z
+
+
+def evaluate_simil(pool, sims, strats, games, seed, you, tmp):
+    """como evaluate_split, pero cada pedazo graba su traza y la nota es el parecido
+    (negativa: la búsqueda maximiza)"""
+    sys.path.insert(0, os.path.join(ROOT, "herramientas"))
+    import comparar_traza as ct
+    per = max(1, games // PARTS)
+    jobs = [(i, k) for i in range(len(strats)) for k in range(PARTS)]
+    paths = {j: os.path.join(tmp, f"t{j[0]}_{j[1]}.txt") for j in jobs}
+    for p in paths.values():
+        if os.path.exists(p):
+            os.remove(p)
+    list(pool.map(lambda j: sims.run(strats[j[0]], per, seed * 10 + j[1], paths[j]), jobs))
+    res, details = [], []
+    for i in range(len(strats)):
+        games_i = [g for k in range(PARTS) for g in ct.read(paths[(i, k)])]
+        sc, z = simil_score(trace_metrics(games_i), you)
+        res.append(-sc); details.append(z)
+    for p in paths.values():
+        os.remove(p)
+    return res, details
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--salida", required=True)
@@ -139,8 +225,18 @@ def main():
     ap.add_argument("--semilla", type=int, default=1)
     ap.add_argument("--hilos", type=int, default=max(1, (os.cpu_count() or 4) - 2))
     ap.add_argument("--sigma", type=float, default=0.2)
+    ap.add_argument("--objetivo", choices=("duracion", "parecido"), default="duracion")
+    ap.add_argument("--trazas", default=os.path.join(os.environ.get("APPDATA", ""), "fidgets", "swarm_trazas.txt"))
     a = ap.parse_args()
     os.makedirs(a.salida, exist_ok=True)
+    simil = a.objetivo == "parecido"
+    if simil:
+        sys.path.insert(0, os.path.join(ROOT, "herramientas"))
+        import comparar_traza as ct
+        you = trace_metrics(ct.read(a.trazas))
+        tmp = os.path.join(a.salida, "trazas_tmp")
+        os.makedirs(tmp, exist_ok=True)
+        print("tus medidas: " + ", ".join(f"{k}={v:.3g}" for k, v in you.items()), flush=True)
     exe = os.path.join(a.salida, "sim.exe")
     compile_sim(exe)
 
@@ -163,7 +259,7 @@ def main():
     damps = 1 + 2 * max(0, math.sqrt((mueff - 1) / (n + 1)) - 1) + cs
     chin = math.sqrt(n) * (1 - 1 / (4 * n) + 1 / (21 * n * n))
     pc = np.zeros(n); ps = np.zeros(n); C = np.eye(n); sigma = a.sigma
-    best = (-1, None, None)
+    best = (-math.inf, None, None)   # con --objetivo parecido la nota es negativa
 
     log = open(os.path.join(a.salida, "busqueda.csv"), "w", encoding="utf-8")
     log.write("gen;seg;mejor_gen;media_gen;mejor_hasta_ahora;sigma;estimacion\n")
@@ -177,7 +273,10 @@ def main():
             ys = zs @ np.diag(D) @ B.T
             xs = mean + sigma * ys
             strats = [fmt(from_unit(x)) + ("," + fixed if fixed else "") for x in xs]
-            res = evaluate_split(pool, sims, strats, a.partidas, seed)
+            if simil:
+                res, _ = evaluate_simil(pool, sims, strats, a.partidas, seed, you, tmp)
+            else:
+                res = evaluate_split(pool, sims, strats, a.partidas, seed)
             order = np.argsort(res)[::-1]
             if res[order[0]] > best[0]:
                 best = (res[order[0]], strats[order[0]], g)
@@ -199,7 +298,19 @@ def main():
 
         # evaluación final con partidas nuevas: la estimación final y la mejor vista
         final = fmt(from_unit(mean)) + ("," + fixed if fixed else "")
-        cands = {"estimacion": final, "mejor_vista": best[1], "por_defecto": "" + (fixed if fixed else "")}
+        cands = {"estimacion": final, "mejor_vista": best[1], "por_defecto": "" + (fixed if fixed else ""),
+                 "desde": fmt(start) + ("," + fixed if fixed else "")}
+        if simil:   # parecido con partidas nuevas: 4 x 12 por ataque cada una
+            with open(os.path.join(a.salida, "mejor.txt"), "w", encoding="utf-8") as f:
+                f.write(f"objetivo: parecido con {a.trazas}\nhumano: {a.humano}\ndesde: {a.desde}\nfijos: {a.fijos}\n")
+                f.write("tus medidas: " + ", ".join(f"{k}={v:.3g}" for k, v in you.items()) + "\n")
+                for name, s in cands.items():   # todas con las mismas partidas
+                    r, z = evaluate_simil(pool, sims, [s], 48, 90000, you, tmp)
+                    line = (f"{name}: diferencia {-r[0]:.2f} (192 partidas; 0 = igual a ti)\n  {s}\n  en tolerancias: "
+                            + ", ".join(f"{k} {v:+.1f}" for k, v in z[0].items()) + "\n")
+                    f.write(line); print(line, end="", flush=True)
+            sims.close()
+            return
         jobs = [(name, k) for name in cands for k in range(16)]   # 16 tandas de 12 por ataque cada una
         outs = list(pool.map(lambda j: sims.run(cands[j[0]], 12, 900000 + j[1]), jobs))
     sims.close()

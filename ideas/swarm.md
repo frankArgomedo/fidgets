@@ -1006,11 +1006,38 @@ familias distintas: a2 sigue desde la mejor de arriba; b desde «arrastrar al gr
 - Probado y descartado: pedirle a Windows que no ponga los procesos de fondo en modo de
   eficiencia (no cambió nada).
 
+### Paso 2: el bot «tú» (en curso, 2026-12-02)
+`buscar_estrategia.py --objetivo parecido` busca los pesos del bot 4 que más se
+parecen a tus trazas (`%APPDATA%\fidgets\swarm_trazas.txt`, 4 partidas: 2 desde cero y
+2 desde el min 4), con los mismos límites humanos que el techo (`lag=200,jump=150`).
+- **Cómo se mide el parecido:** las cuentas de `comparar_traza.py` (ahora se puede
+  importar) sobre las trazas que graba el simulador en modo servidor (la ruta va al
+  final del pedido). Cada medida tiene una tolerancia («cuánto de diferencia es una
+  unidad») y la nota es el promedio de (diferencia/tolerancia)²; 0 = igual a ti. La
+  lista, con sus tolerancias, es `SIMIL` en el script: duración, build completa y lo
+  que duras tras ella; distancia al grupo (p25, mediana, p75); hueco al más cercano
+  (p10, p25, mediana); enemigos a <30 y <60 px; tiempo moviéndote; cambios de teclas
+  (pesa la mitad: el bot decide cada 175 ms); inversiones y sentido del giro; fuera de
+  la línea y del círculo; golpes por minuto y la parte del embestidor y del saltador.
+- Quedan fuera las reacciones al jefe (223 ms a la línea, 202 ms al círculo): las fijan
+  los límites humanos, no la estrategia.
+- Tus medidas: duración 12:16 (mediana de 2), build 9:48, tras la build 2:28; grupo a
+  46/64/82 px; hueco 11/21/35 px; 0,8 enemigos a <30 px y 3,7 a <60; te mueves el 98 %;
+  104 cambios de teclas/min; inviertes el giro 16/min, 48 % antihorario; fuera de la
+  línea el 63 %, del círculo el 91 %; 3,1 golpes/min (embestidor 4 %, saltador 3 %).
+- Prueba corta: los pesos por defecto dan diferencia ~5 (duran 4–5 tolerancias menos que
+  tú, más enemigos a <60 px, el saltador pega 5 tolerancias más); una estrategia al
+  azar de la primera generación ya dio 2,6.
+- Con 4 partidas tuyas el parecido tiene su propio ruido (sobre todo la duración); más
+  partidas tuyas con traza lo afinarían.
+- Corriendo, cuando terminen las de duración: una búsqueda desde los pesos por defecto
+  y otra desde la mejor de duración, para ver si llegan al mismo «tú».
+
 ### Dónde estamos en el plan (2026-12-02)
 | # | Paso | Estado |
 |---|---|---|
 | 1 | Bots con todo como parámetro | hecho (más el bot 4, que aguanta la reacción humana) |
-| 2 | Bot «tú» calibrado con tus trazas | falta: definir el parecido (lo que mide `comparar_traza.py`: distancia al grupo, giros, esquivar la línea y el círculo, tarjetas, duración) y buscar los pesos que lo maximizan |
+| 2 | Bot «tú» calibrado con tus trazas | en curso: el parecido ya está definido (`--objetivo parecido`); faltan las búsquedas y compararlas |
 | 3 | Jugador típico | falta |
 | 4 | Techo humano | en curso: las tres búsquedas de arriba; después, probar a 150 y 250 ms y la configuración perfecta |
 | 5 | Repetir las pruebas de jefes y de la partida con los tres | falta |

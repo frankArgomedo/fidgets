@@ -577,6 +577,7 @@ static Run play(int attack) {
         if (level >= 15 && r.t15 < 0) r.t15 = game_t;
     }
     if (state == RESULT) kill_by[last_src]++;
+    else trace_write();   /* cortada a los 30 min: game_over no la grabó */
     r.tcap = ceil_t;   /* el techo real: todo al máximo (deal_cards lo marca) */
     r.end = game_t;
     r.level = level;
@@ -646,11 +647,14 @@ static int watch(void) {
  * procesos cortos costaba caro: con 14 a la vez, cada uno pasaba la mitad del tiempo
  * esperando al arrancar (medido el 2026-12-02: ~20 % de un núcleo cada uno, contra ~75 %
  * en procesos largos). Cada línea de entrada: «semilla partidas_por_ataque estrategia»
- * (estrategia «-» = la base); responde «OK mean=… med=…». Da lo mismo que una ejecución
- * normal con esa semilla y esas partidas (el azar y lo que el bot recuerda se reinician). */
+ * (estrategia «-» = la base) y, opcional, una ruta: agrega ahí la traza de cada partida
+ * (como SWARM_TRACE; buscar_estrategia.py --objetivo parecido). Responde «OK mean=…
+ * med=…». Da lo mismo que una ejecución normal con esa semilla y esas partidas (el azar
+ * y lo que el bot recuerda se reinician). */
 static void serve(void) {
     static char line[2048];
     static float end[4 * 1000];
+    int traced = 0;
     __typeof__(ST) base = ST;
     /* el estado de la partida al arrancar (la misma lista que la partida guardada: incluye
      * lo que begin() no reinicia, como la bolsa de jefes) */
@@ -662,6 +666,10 @@ static void serve(void) {
         if (sscanf(line, "%d %d %n", &seed, &games, &off) < 2) { printf("ERR\n"); fflush(stdout); continue; }
         s += off;
         s[strcspn(s, "\r\n")] = 0;
+        char *path = s + strcspn(s, " ");   /* lo que sigue a la estrategia: la ruta de la traza */
+        if (*path) { *path++ = 0; path += strspn(path, " "); }
+        trace_path[0] = 0;
+        if (*path && MultiByteToWideChar(CP_UTF8, 0, path, -1, trace_path, MAX_PATH) > 0 && !traced) { trace_init(); traced = trace_path[0] != 0; }
         ST = base;
         if (*s && strcmp(s, "-")) parse_params(s, "estrategia", ST_KEYS);
         if (games < 1) games = 1;
