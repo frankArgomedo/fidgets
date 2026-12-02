@@ -836,6 +836,187 @@ Sin algo del grupo 3, un bot siempre juega mejor que una persona con su misma re
 6. Recién entonces decidir: vida del saltador, pasivas e imán, cierre de las ~12 min.
 7. Después, el vórtice (probado con los mismos bots).
 
+### Paso 1 hecho: el bot con parámetros (2026-12-02)
+`swarm_sim.c` separa los límites de una persona de su forma de jugar, cada grupo en una
+variable «clave=valor,…» (`simular.ps1 -Humano "…" -Estrategia "…"`). Lo que no se
+nombra queda como antes: con todo por defecto, la salida es idéntica a la de antes
+(comprobado con la misma semilla).
+
+| Humano (`SIM_HUMANO`) | Qué es | Por defecto |
+|---|---|---|
+| `period` | ms entre decisiones | 175 (el argumento de reacción lo pisa) |
+| `lag` | reacción simple: lo que decide llega a las teclas tanto después (ve el pasado) | 0 |
+| `charge`, `jump` | reacción con elección ante la línea y el círculo, además de `lag` | 0 y 350 |
+| `miss` | % de avisos del jefe que no ve | 0 |
+| `err` | % de decisiones equivocadas (una dirección al azar o soltar todo) | 0 |
+| `jitter` | imprecisión: gira lo que quería hasta ± tantos grados | 0 |
+| `sat` | saturación: con 10 enemigos a < 80 px decide y reacciona (1 + sat) veces más lento | 0 |
+| `lapse`, `lapse_s` | distracciones por minuto (deja de mirar y mantiene las teclas) y su duración | 0 y 1 s |
+
+Estrategia (`SIM_ESTRATEGIA`): `scare`, `melee_scare`, `kite_scare` (a cuánto hueco se
+aparta), `boss_w`, `gem_r`, `gem_w`, `orbit_in`, `orbit_out`, `mass_r`, `orbit_pick`,
+`cards`, `melee_reach` (hasta dónde se acerca con un ataque de cerca) y `anticip`
+(decide sobre dónde estarán las cosas dentro de tantos ms). Lo humano usa un azar
+propio, aparte del de la partida.
+
+Cada parámetro mueve el resultado hacia donde debe (bot jugador, mediana; bot que
+arrastra, a 44 ms): `miss=30` 4:16 → 4:07 y el saltador pasa de 12 % a 27 % del daño
+(bot 3); `err=15` 4:16 → 2:06; `sat=2` 4:16 → 0:59; `lapse=6` 4:16 → 3:03; `jump=0`
+deja al saltador casi sin golpes; `charge=250` casi no cambia (la línea avisa con
+tiempo de sobra).
+
+**Hallazgo: los bots de hoy no sirven con la reacción de una persona.** Con `lag=200`
+el bot jugador dura 0:24 de mediana (antes 4:16) y el que arrastra, 2:15 (antes 12:18).
+Es gradual (25 ms: 4:01; 50: 3:24; 100: 1:03; 150: 0:35), no un error. En una partida
+concreta (aura, un solo enemigo cerca) las teclas van hacia un lado mientras ya decidió
+el contrario: **oscila**. Su forma de decidir (sumar un empujón por cada enemigo cercano
+y la atracción de las gemas, y recalcular cada 175 ms) solo funciona si ve el presente;
+corregir números no lo arregla: más margen (`melee_scare` 40–60), no acercarse
+(`melee_reach=99`) o anticipar (`anticip` 100–300) dejan al jugador en 0:23–0:38 (el
+que arrastra, con `anticip=200`, sube a 4:24). Una persona con 200 ms no juega así:
+elige una dirección pensando en lo que va a pasar y se compromete con ella.
+
+Consecuencia para el paso 2: antes de calibrar hace falta **otra forma de decidir**,
+que aguante el retraso. Propuesta: en cada decisión, probar las 8 direcciones y quedarse
+quieto, imaginar ~0,5 s hacia adelante (él con esa dirección; los enemigos acercándose)
+y puntuar cada una (cuánto se acerca lo peligroso, gemas, el giro alrededor de la
+masa), como ya hace para salir del círculo del salto. Sus pesos serían la estrategia.
+
+### Cómo buscar la estrategia (discutido el 2026-12-02)
+- **Varias estrategias:** habrá familias distintas (arrastrar al grupo, pelear dentro
+  del aura, huir disparando), cada una con su mejor punto; mejorar de a poco lleva al
+  mejor de la familia donde se empezó, no al mejor de todos. Por eso se busca desde
+  varios puntos de partida. Si una familia aplasta a las demás, es una señal para el
+  diseño (el juego empuja a jugar de una sola forma).
+- **En qué basarse:** el techo humano, en la mejor encontrada; el bot «tú», en la tuya
+  (la que reproduce tus trazas); el típico, en una razonable pero imperfecta.
+- **No es adivinar:** no se programa la mejor, se programa el espacio (la forma de
+  decidir y sus pesos) y la computadora busca dentro. Su límite: no encuentra lo que el
+  bot no sabe hacer; para eso, mirar las trazas del mejor y que jueguen personas.
+- **Cuándo es «la mejor»:** nunca con certeza. En la práctica: búsquedas desde puntos
+  distintos llegan a lo mismo; seguir mejora menos que el ruido; agregarle algo nuevo
+  al bot casi no mejora; ninguna persona le gana. Un agujero encontrado está probado;
+  no encontrarlo no prueba que no haya (el techo medido es un mínimo).
+- **IA:** por capas. (1) Esta forma de decidir y búsqueda de parámetros (evolutiva,
+  p.ej. CMA-ES): barata y se entiende. (2) Para el techo, un **planificador** que usa
+  el propio simulador para probar jugadas (con los mismos límites humanos y solo lo que
+  se ve en pantalla), como segunda opinión: si le gana claramente al de parámetros, al
+  espacio le falta algo (mirar qué hace y agregarlo). (3) Aprendizaje por refuerzo (una
+  red que aprende jugando millones de partidas): solo si (1) y (2) se estancan; caro,
+  delicado y una caja negra. Imitar tus partidas: descartado, hacen falta cientos.
+
+### Bot 4: el que mira adelante (2026-12-02)
+`-Bots 4`. En cada decisión prueba las 8 direcciones y quedarse quieto; para cada una
+imagina los próximos `lag` + 0,6 s (primero sigue con lo último que ordenó, después esa
+dirección), con los que lo persiguen acercándose, las filas derecho, el embestidor
+siguiendo su línea y el círculo del saltador (solo los avisos que vio y a los que ya
+reaccionó), y elige la de menor costo. Pesos (`SIM_ESTRATEGIA`, prefijo `l_`):
+`l_horizon`, `l_safe` (hueco que quiere), `l_danger`, `l_hit` (tocar), `l_jump` (caer
+en el círculo), `l_gem`, `l_atk` (enemigos a tiro de un ataque de cerca), `l_orbit_d`,
+`l_orbit`, `l_tan` (girar alrededor de la masa), `l_keep` (inercia), `l_still`; más
+`boss_w`, `gem_r`, `mass_r`. Tarjetas como el que arrastra. Los bots 1–3 no cambian.
+
+Errores encontrados al hacerlo (para no repetirlos):
+- El círculo dura 0,9 s en el aire y el horizonte era de 0,6 s: en la primera decisión
+  no veía la caída y seguía hacia el centro (el saltador apunta adonde vas). Ahora el
+  círculo cuenta siempre, suponiendo que sigue en esa dirección hasta la caída.
+- Durante su retraso suponía que seguiría con las teclas actuales, no con lo que acaba
+  de ordenar (decide cada 175 ms y el retraso es de 200): abandonaba la salida buena.
+- `jump=350` se calibró con bots sin `lag`: ya incluye la reacción simple. Con `lag=200`
+  corresponde `jump=150` (la demora total queda igual, ~440 ms con la decisión).
+
+Resultados, con los pesos por defecto, sin ajustar (100 partidas por ataque, bolsa):
+
+| | Bot 1 (jugador) | Bot 3 (arrastra) | Bot 4 (mira adelante) |
+|---|---|---|---|
+| Decide cada 44 ms, sin retraso | — | 12:15 | 6:29 (con `l_safe=30`, 10:28) |
+| Decide cada 175 ms, sin retraso | 4:15 | — | 6:00 |
+| Reacción humana (`lag=200,jump=150`) | 0:24 | 2:18 | **5:40** (con `l_safe=30`, 6:16) |
+
+- Con reacción humana es el único que juega: el embestidor casi no lo toca (0,3 golpes
+  por minuto) y el saltador es lo que más daña (~3 por minuto, como el bot 1 con la
+  misma demora; coherente con tu 77 % fuera del círculo).
+- Sin ajustar está por debajo del bot 3 con reflejos sobrehumanos. Con aura de inicio
+  se queda en ~5 min en todas las pruebas: por defecto no busca tener enemigos a tiro
+  (`l_atk=0`). Eso se lo debe dar la búsqueda, no un ajuste a mano.
+
+Siguiente: el paso 2 (calibrarlo contigo, buscando sus pesos para que se parezca a tus
+trazas, a ~200 ms) necesita primero la búsqueda automática de pesos, que también es la
+base del techo humano (paso 4).
+
+### Ver a un bot jugar (2026-12-02)
+`herramientas\ver_bot.ps1` abre swarm de verdad (en pantalla) jugado por un bot:
+`-Bot` (1–4, por defecto 4), `-Humano` (por defecto `lag=200,jump=150`), `-Estrategia`,
+`-Reaccion`, `-Ataque`, `-Velocidad` (pasos de juego por cuadro), `-Jefe`, `-Desde`,
+`-Build`. Es una copia aparte con otro nombre interno (`swarmbot`, en `swarm_sim.c`,
+`SIM_VER`): no toca tu partida guardada ni tu récord. Elige el ataque y las tarjetas
+solo (las deja ver un momento), no se pausa sin el teclado, y empieza otra partida 5 s
+después del resultado. Visto así, el bot 4 sin ajustar deja muchas gemas sin recoger.
+
+### Búsqueda automática de la estrategia: paso 4 en curso (2026-12-02)
+`python herramientas\buscar_estrategia.py --salida <carpeta> [--humano …] [--desde …]
+[--fijos …] [--gens 40] [--pop 14] [--partidas 20] [--semilla n]`. CMA-ES (escrito con
+numpy, sin otras dependencias) sobre 15 pesos del bot 4 (`l_*`, `boss_w`, `gem_r`,
+`mass_r`), en un espacio normalizado a [0, 1] (algunos en escala logarítmica). Objetivo:
+el **promedio** de duración (menos ruido que la mediana), 20 partidas por ataque inicial
+(80 por estrategia). Todas las estrategias de una generación juegan las mismas partidas
+(misma semilla) y la semilla cambia en cada generación. Al final evalúa la estimación,
+la mejor vista y los pesos por defecto con 768 partidas nuevas. Escribe
+`busqueda.csv` (cada generación) y `mejor.txt`. Las tarjetas no se buscan todavía (las
+del que arrastra, `cards=2`).
+
+**Primera búsqueda** (desde los pesos por defecto, reacción `lag=200,jump=150`, 40
+generaciones, 39 min): de **5:51 a 12:43 de promedio** (mediana 12:57, 800 partidas
+nuevas); casi lo mismo que el bot 3 con reflejos sobrehumanos (12:15). Otra vez el
+cierre a los ~12–13 min, ahora con reacción humana: refuerza que lo pone el reloj del
+juego. La mejor vista:
+`l_horizon=0.3,l_safe=20.04,l_danger=2.943,l_hit=38.87,l_jump=3000,l_gem=5.151,l_atk=3.68,l_orbit_d=87.27,l_orbit=0,l_tan=4,l_keep=0.1627,l_still=-1,boss_w=8,gem_r=79.87,mass_r=131.6`
+(gira mucho alrededor de la masa sin haber partido de ahí, casi nunca se queda quieto,
+mucho peso al círculo y a apartarse del jefe, algo de enemigos a tiro). Quedó pegada al
+límite en horizonte, salto, giro, jefe y quedarse quieto, y al final no se asentaba (el
+paso crecía): se ampliaron esos límites (horizonte desde 0,1; margen desde 0; peligro
+hasta 40; salto hasta 30 000; giro hasta 12; quieto desde −4; jefe hasta 30).
+
+**En curso:** tres búsquedas con los límites nuevos, para ver si llegan a lo mismo o a
+familias distintas: a2 sigue desde la mejor de arriba; b desde «arrastrar al grupo»
+(`l_tan=2.5,l_orbit=1.5,l_atk=0`); c desde «pelear de cerca»
+(`l_atk=6,l_tan=0,l_orbit=0,l_safe=15`). Resultados en
+`%TEMP%\claude\c7fa1d0b6950ba58\23b34855-99f7-495b-9c99-1432018acec7\scratchpad\busq5\`
+(`a2_sigue`, `b_arrastra`, `c_pelea`: `mejor.txt` y `busqueda.csv`; registros
+`a2.log`, `b.log`, `c.log`). La carpeta es temporal: pasar aquí lo que importe.
+
+**Velocidad de las simulaciones** (para no volver a perder tiempo):
+- La laptop (Ryzen AI 7 350, 8 núcleos y 16 hilos) da ~4 veces lo de un solo proceso
+  con 14 a la vez: al trabajar todos los núcleos baja la frecuencia y cada núcleo se
+  reparte entre dos hilos. Es el techo; la GPU y la NPU no sirven aquí (habría que
+  reescribir el juego para la GPU; la NPU solo ejecuta redes neuronales).
+- **El freno real era otro:** el juego llamaba a `widget_reduce_motion()` en cada golpe
+  y esa función le preguntaba a Windows cada vez (`SystemParametersInfoW`, que pasa por
+  un candado del sistema compartido por todos los procesos). Con 14 simulaciones se
+  hacían fila y la CPU quedaba al ~20 %. Ahora la base guarda el valor y lo relee con
+  `WM_SETTINGCHANGE`: CPU al ~90 % y cada generación ~2,7 veces más rápida, con
+  resultados idénticos. También ahorra esa consulta en el widget real.
+- Modo servidor del simulador (`SIM_SERVIDOR`): cada simulador queda vivo y evalúa lo
+  que le piden («semilla partidas estrategia» → «OK mean=… med=…»), con el estado del
+  juego restaurado antes de cada pedido (la lista de la partida guardada) y el azar
+  reiniciado con `rnd_seed` (nuevo en la base). Da lo mismo que una ejecución normal;
+  ayudó poco (el freno era el de arriba), pero evita miles de procesos.
+- Cada evaluación va en 4 pedazos (semillas `semilla*10+k`), para que una generación no
+  espere a la estrategia más lenta.
+- Probado y descartado: pedirle a Windows que no ponga los procesos de fondo en modo de
+  eficiencia (no cambió nada).
+
+### Dónde estamos en el plan (2026-12-02)
+| # | Paso | Estado |
+|---|---|---|
+| 1 | Bots con todo como parámetro | hecho (más el bot 4, que aguanta la reacción humana) |
+| 2 | Bot «tú» calibrado con tus trazas | falta: definir el parecido (lo que mide `comparar_traza.py`: distancia al grupo, giros, esquivar la línea y el círculo, tarjetas, duración) y buscar los pesos que lo maximizan |
+| 3 | Jugador típico | falta |
+| 4 | Techo humano | en curso: las tres búsquedas de arriba; después, probar a 150 y 250 ms y la configuración perfecta |
+| 5 | Repetir las pruebas de jefes y de la partida con los tres | falta |
+| 6 | Decidir vida del saltador, pasivas e imán, cierre de las ~12 min | falta |
+| 7 | Vórtice | falta |
+
 ## Por decidir
 
 - **Ficha e ícono: hechos** (2026-12-01). La ficha está al inicio de `swarm.c`; el
@@ -872,6 +1053,9 @@ Sin algo del grupo 3, un bot siempre juega mejor que una persona con su misma re
   falta el vórtice.
 - **Bots por referencia** (jugador típico, tú, techo humano, perfecto): ver «Con qué
   jugador se calibra». Antes de decidir la vida del saltador, las pasivas y el cierre.
+  Paso 1 hecho; la forma de decidir que aguanta 200 ms es el bot 4. La búsqueda
+  automática de sus pesos está hecha y corriendo (techo humano); ver «Dónde estamos en
+  el plan».
   Pendiente: que jueguen 2 o 3 personas más con traza.
 
 ## Lo que necesita la base

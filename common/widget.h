@@ -150,7 +150,8 @@ int  widget_post(const wchar_t *name, int code, int value);
 /* posición y tamaño de la ventana en píxeles de pantalla; 0 si aún no hay ventana */
 int  widget_rect(int *x, int *y, int *w, int *h);
 /* 1 si Windows tiene desactivadas las animaciones: los efectos transitorios saltan
- * a su final (la mecánica del juego no cambia) */
+ * a su final (la mecánica del juego no cambia). Guardado (se relee al cambiar un ajuste
+ * de Windows): se puede llamar en cada golpe o cada frame sin costo. */
 int  widget_reduce_motion(void);
 
 /* Configuración persistente (%APPDATA%\fidgets\<exe>.ini, sección = name).
@@ -195,6 +196,7 @@ int  gfx_text_wrap(int x, int y, const wchar_t *s, Color c, int size, int align)
 /* Utilidades. */
 uint32_t rnd(void);                /* xorshift, ya sembrado (FIDGETS_SEED lo fija) */
 int      rnd_range(int lo, int hi);/* [lo, hi] */
+void     rnd_seed(uint32_t s);     /* reinicia el azar (herramientas: repetir las mismas partidas) */
 double   now_seconds(void);        /* reloj monótono; nunca la hora del sistema */
 
 #endif

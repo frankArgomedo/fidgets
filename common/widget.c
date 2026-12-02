@@ -83,6 +83,8 @@ uint32_t rnd(void) {
     return rng_state = x;
 }
 
+void rnd_seed(uint32_t s) { rng_state = s ? s : 1; }
+
 int rnd_range(int lo, int hi) { return lo + (int)(rnd() % (uint32_t)(hi - lo + 1)); }
 
 /* ---------------------------------------------------------------- config */
@@ -575,10 +577,19 @@ int widget_mouse(int *x, int *y) {
     return p.x >= 0 && p.y >= 0 && p.x < PW && p.y < PH;
 }
 
+/* Guardado: preguntarle a Windows en cada llamada pasa por un candado del sistema que
+ * comparten todos los procesos, y un juego lo llama a cada golpe (en swarm, miles de
+ * veces por segundo: con 14 simulaciones a la vez se hacían fila y la CPU quedaba al
+ * ~20 %, medido el 2026-12-02). Se vuelve a leer cuando Windows avisa que cambió un
+ * ajuste (WM_SETTINGCHANGE). */
+static int reduce_motion = -1;
 int widget_reduce_motion(void) {
-    BOOL anim = TRUE;
-    SystemParametersInfoW(SPI_GETCLIENTAREAANIMATION, 0, &anim, 0);
-    return !anim;
+    if (reduce_motion < 0) {
+        BOOL anim = TRUE;
+        SystemParametersInfoW(SPI_GETCLIENTAREAANIMATION, 0, &anim, 0);
+        reduce_motion = !anim;
+    }
+    return reduce_motion;
 }
 
 static void update_timer(void) {
@@ -877,6 +888,9 @@ static LRESULT CALLBACK wndproc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
     case WM_ENDSESSION:   /* apagar o cerrar sesión: el proceso termina sin WM_DESTROY */
         if (wp) DestroyWindow(h);
         return 0;
+    case WM_SETTINGCHANGE:   /* p.ej. las animaciones de Windows: widget_reduce_motion lo vuelve a leer */
+        reduce_motion = -1;
+        break;
     case WM_DESTROY:
         WTSUnRegisterSessionNotification(h);
         if (measuring) write_measure();
