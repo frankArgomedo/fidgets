@@ -1052,16 +1052,68 @@ parecen a tus trazas (`%APPDATA%\fidgets\swarm_trazas.txt`, 4 partidas: 2 desde 
   azar de la primera generación ya dio 2,6.
 - Con 4 partidas tuyas el parecido tiene su propio ruido (sobre todo la duración); más
   partidas tuyas con traza lo afinarían.
-- Corriendo, cuando terminen las de duración: una búsqueda desde los pesos por defecto
-  y otra desde la mejor de duración, para ver si llegan al mismo «tú».
+- **Resultado** (50 generaciones cada una, ~10 min; evaluadas con 192 partidas nuevas;
+  tus medidas con las 5 partidas: duración mediana 10:49 de 3 completas):
+
+  | Búsqueda | Desde | Diferencia final |
+  |---|---|---|
+  | d | los pesos por defecto (5,2) | **0,66** |
+  | e | la mejor de duración (a1) | 1,05 |
+
+  e no llegó: desde la estrategia del techo le cuesta salir (su paso crecía al final).
+  **El «tú» es d** (estimación):
+  `l_horizon=0.6465,l_safe=46.27,l_danger=0.4584,l_hit=3.167,l_jump=7462,l_gem=9.896,l_atk=6.991,l_orbit_d=153.1,l_orbit=2.752,l_tan=0.7104,l_keep=0.0064,l_still=2.257,boss_w=27.74,gem_r=222.5,mass_r=202.1`
+  - Se parece en casi todo (a menos de una tolerancia): duración, build, distancia al
+    grupo, enemigos cerca, golpes por minuto, línea y círculo. Lo que más se aparta:
+    invierte el giro algo más (+1,6), el saltador le pega algo más (+1,8) y el
+    embestidor algo menos (−1,1); deja un hueco al más cercano algo menor (−1,2).
+  - **En qué se diferencia del techo** (y comparten d y e): mira más lejos (horizonte
+    0,6–0,7 s contra ~0,4), le pesa poco cada golpe (`l_hit` ~3 contra 28–90), se
+    aparta mucho más del jefe (`boss_w` 20–30) y va mucho más por las gemas (`l_gem`
+    10–13 con `gem_r` ~220). Es decir: juegas más por las gemas y menos por no
+    recibir golpes, y eso cuesta ~2–3 min (el «tú» dura 9:47 de promedio y 11:02 de
+    mediana; el techo 13:20 y ~13:45).
+  - Tus medidas de reacción en las trazas (~220 ms a la línea, ~190 ms al círculo)
+    salen bajas porque cambias de teclas muy seguido (algunos cambios caen justo tras
+    el aviso por azar); al bot le pasa igual, así que comparar es justo, pero no son
+    tu reacción real.
+
+### Paso 3: el típico sintético y los niveles (2026-12-02)
+No hay otras personas que jueguen con traza, así que el típico sale del «tú» con
+límites humanos de una persona promedio: **la misma estrategia, peores límites**.
+`herramientas\niveles.py --estrategia … [--niveles …]` juega una estrategia con cada
+nivel (768 partidas por nivel, las mismas en todos) y mide lo mismo que en tus trazas.
+- La reacción tiene base: Woods et al. 2015 (1 469 adultos de 18 a 65 años) da 231 ms
+  de media en reacción simple (~190 ms la cifra clásica de universitarios; +0,55 ms
+  por año de edad), y decidir entre opciones cuesta 100–300 ms más. Los avisos sin
+  ver, los errores, la imprecisión y las distracciones son criterio propio.
+- Una debilidad: nadie comprueba el típico con partidas reales; es una estimación.
+
+| Nivel | Límites | Promedio | Mediana | Build completa |
+|---|---|---|---|---|
+| tú | `lag=200,jump=150` | 9:47 | 11:02 | sí (10:00) |
+| típico | `lag=240,charge=50,jump=200,period=200,miss=10,err=5,jitter=10,lapse=1` | 6:25 | 6:08 | menos de la mitad (las que llegan, a los 9:53) |
+| flojo | `lag=280,charge=100,jump=250,period=225,miss=20,err=10,jitter=15,lapse=2,sat=1` | 4:29 | 4:26 | ninguna |
+
+(Techo, con su propia estrategia y los límites del «tú»: 13:20 y ~13:45.)
+
+- El «tú» con sus límites repite tus partidas: mediana 11:02 contra tus 10:49.
+- **La pendiente es fuerte:** con 40 ms más de reacción y algunos errores, el típico
+  dura la mitad que tú y casi nunca completa la build; el flojo, menos de 5 min.
+  El juego hoy está hecho para alguien como tú. Es lo que hay que mirar en el paso 6
+  (cierre de las ~12 min, vida del saltador, pasivas): si un jugador típico debería
+  llegar a la build o no.
+- La «reacción» medida en las trazas apenas cambia entre niveles (línea 333 → 355 →
+  400 ms, círculo ~200 ms en los tres): confirma que esa medida no sirve para estimar
+  la reacción real (los cambios de teclas son demasiado seguidos).
 
 ### Dónde estamos en el plan (2026-12-02)
 | # | Paso | Estado |
 |---|---|---|
 | 1 | Bots con todo como parámetro | hecho (más el bot 4, que aguanta la reacción humana) |
-| 2 | Bot «tú» calibrado con tus trazas | en curso: el parecido ya está definido (`--objetivo parecido`); faltan las búsquedas y compararlas |
-| 3 | Jugador típico | falta |
-| 4 | Techo humano | en curso: con 200 ms, ~13:20 de promedio (tres búsquedas llegan ahí); falta probar a 150 y 250 ms y la configuración perfecta |
+| 2 | Bot «tú» calibrado con tus trazas | hecho: el «tú» (diferencia 0,66; dura ~11:10) |
+| 3 | Jugador típico | hecho, sintético: típico 6:25 de promedio y flojo 4:29 (sin trazas de otras personas) |
+| 4 | Techo humano | en curso: con 200 ms, ~13:20 de promedio (tres búsquedas llegan ahí); corriendo las de 150 y 250 ms y reflejos perfectos (`period=22,lag=0,jump=0`), desde la mejor (c) |
 | 5 | Repetir las pruebas de jefes y de la partida con los tres | falta |
 | 6 | Decidir vida del saltador, pasivas e imán, cierre de las ~12 min | falta |
 | 7 | Vórtice | falta |
