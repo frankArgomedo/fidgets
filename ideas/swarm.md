@@ -953,7 +953,7 @@ base del techo humano (paso 4).
 solo (las deja ver un momento), no se pausa sin el teclado, y empieza otra partida 5 s
 después del resultado. Visto así, el bot 4 sin ajustar deja muchas gemas sin recoger.
 
-### Búsqueda automática de la estrategia: paso 4 en curso (2026-12-02)
+### Búsqueda automática de la estrategia: paso 4 (2026-12-02)
 `python herramientas\buscar_estrategia.py --salida <carpeta> [--humano …] [--desde …]
 [--fijos …] [--gens 40] [--pop 14] [--partidas 20] [--semilla n]`. CMA-ES (escrito con
 numpy, sin otras dependencias) sobre 15 pesos del bot 4 (`l_*`, `boss_w`, `gem_r`,
@@ -977,13 +977,35 @@ límite en horizonte, salto, giro, jefe y quedarse quieto, y al final no se asen
 paso crecía): se ampliaron esos límites (horizonte desde 0,1; margen desde 0; peligro
 hasta 40; salto hasta 30 000; giro hasta 12; quieto desde −4; jefe hasta 30).
 
-**En curso:** tres búsquedas con los límites nuevos, para ver si llegan a lo mismo o a
-familias distintas: a2 sigue desde la mejor de arriba; b desde «arrastrar al grupo»
-(`l_tan=2.5,l_orbit=1.5,l_atk=0`); c desde «pelear de cerca»
-(`l_atk=6,l_tan=0,l_orbit=0,l_safe=15`). Resultados en
-`%TEMP%\claude\c7fa1d0b6950ba58\23b34855-99f7-495b-9c99-1432018acec7\scratchpad\busq5\`
-(`a2_sigue`, `b_arrastra`, `c_pelea`: `mejor.txt` y `busqueda.csv`; registros
-`a2.log`, `b.log`, `c.log`). La carpeta es temporal: pasar aquí lo que importe.
+**Tres búsquedas más, con los límites ampliados** (2026-12-02; 40 generaciones cada
+una, ~13 min; evaluadas con 768 partidas nuevas, las mismas para todas):
+
+| Búsqueda | Desde | Desde dura | Estimación final | Mejor vista |
+|---|---|---|---|---|
+| a2 | la mejor de la primera | 12:43 | **13:18** (± 5 s), mediana 13:38 | 13:21 |
+| b | arrastrar al grupo (`l_tan=2.5,l_orbit=1.5,l_atk=0`) | 6:24 | **13:12** (± 5 s), mediana 13:43 | 13:11 |
+| c | pelear de cerca (`l_atk=6,l_tan=0,l_orbit=0,l_safe=15`) | 8:52 | **13:35** (± 6 s), mediana 14:08 | 13:25 |
+
+(Los pesos por defecto: 5:52 con las mismas partidas.)
+
+- **Llegan al mismo techo desde tres puntos muy distintos:** ~13:10–13:35 de promedio.
+  c queda ~20 s arriba (unas 3 veces el error), poco. Con este bot y la reacción
+  humana (`lag=200,jump=150`), **el techo humano está en ~13:20 de promedio y ~13:45
+  de mediana**; el cierre de las ~12–13 min lo pone el juego, no la estrategia.
+- **No convergen en los pesos:** hay varias familias que duran lo mismo. Pelear
+  (`l_atk` 6–10 en b y c) o no (casi 0 en a2); masa cerca (`mass_r` 145) o lejos (260);
+  gemas cerca (`gem_r` 68) o lejos (200). Lo que comparten las tres, y parece ser lo que
+  importa: horizonte ~0,4 s; peligro bajo (`l_danger` 0,5–0,8); el círculo del saltador
+  enorme (`l_jump` 2 000–30 000: nunca caer dentro); apartarse del jefe (`boss_w`
+  6–19); girar alrededor de la masa (`l_tan` 4–6).
+- Tus partidas completas (13:44, 10:49 y 10:11) quedan cerca de ese techo: la mejor
+  lo pasa. Ojo: el bot no elige tarjetas (usa las tuyas, `cards=2`), y tú sí.
+- La mejor (c, estimación):
+  `l_horizon=0.3942,l_safe=58.23,l_danger=0.6585,l_hit=42.17,l_jump=2369,l_gem=6.199,l_atk=9.64,l_orbit_d=40.87,l_orbit=2.996,l_tan=6.294,l_keep=0,l_still=0.8434,boss_w=18.7,gem_r=201.5,mass_r=244.1`
+- a2 (estimación, la que no pelea):
+  `l_horizon=0.4117,l_safe=27.2,l_danger=0.7586,l_hit=28.06,l_jump=1.358e+04,l_gem=8.478,l_atk=0.02142,l_orbit_d=102.5,l_orbit=1.532,l_tan=4.846,l_keep=0.3404,l_still=-3.102,boss_w=8.82,gem_r=68.45,mass_r=145.1`
+- b (estimación):
+  `l_horizon=0.4179,l_safe=39.46,l_danger=0.4812,l_hit=90.63,l_jump=3e+04,l_gem=4.264,l_atk=5.805,l_orbit_d=79.95,l_orbit=0.3899,l_tan=3.867,l_keep=0.2063,l_still=-0.6775,boss_w=6.196,gem_r=115.2,mass_r=260`
 
 **Velocidad de las simulaciones** (para no volver a perder tiempo):
 - La laptop (Ryzen AI 7 350, 8 núcleos y 16 hilos) da ~4 veces lo de un solo proceso
@@ -1009,7 +1031,7 @@ familias distintas: a2 sigue desde la mejor de arriba; b desde «arrastrar al gr
 ### Paso 2: el bot «tú» (en curso, 2026-12-02)
 `buscar_estrategia.py --objetivo parecido` busca los pesos del bot 4 que más se
 parecen a tus trazas (`%APPDATA%\fidgets\swarm_trazas.txt`, 4 partidas: 2 desde cero y
-2 desde el min 4), con los mismos límites humanos que el techo (`lag=200,jump=150`).
+2 desde el min 4; las búsquedas usaron además una quinta desde cero, de 10:11), con los mismos límites humanos que el techo (`lag=200,jump=150`).
 - **Cómo se mide el parecido:** las cuentas de `comparar_traza.py` (ahora se puede
   importar) sobre las trazas que graba el simulador en modo servidor (la ruta va al
   final del pedido). Cada medida tiene una tolerancia («cuánto de diferencia es una
@@ -1039,7 +1061,7 @@ parecen a tus trazas (`%APPDATA%\fidgets\swarm_trazas.txt`, 4 partidas: 2 desde 
 | 1 | Bots con todo como parámetro | hecho (más el bot 4, que aguanta la reacción humana) |
 | 2 | Bot «tú» calibrado con tus trazas | en curso: el parecido ya está definido (`--objetivo parecido`); faltan las búsquedas y compararlas |
 | 3 | Jugador típico | falta |
-| 4 | Techo humano | en curso: las tres búsquedas de arriba; después, probar a 150 y 250 ms y la configuración perfecta |
+| 4 | Techo humano | en curso: con 200 ms, ~13:20 de promedio (tres búsquedas llegan ahí); falta probar a 150 y 250 ms y la configuración perfecta |
 | 5 | Repetir las pruebas de jefes y de la partida con los tres | falta |
 | 6 | Decidir vida del saltador, pasivas e imán, cierre de las ~12 min | falta |
 | 7 | Vórtice | falta |
