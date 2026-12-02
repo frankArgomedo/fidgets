@@ -618,8 +618,17 @@ desde el nivel 2).
 
 - **Ficha e ícono: hechos** (2026-12-01). La ficha está al inicio de `swarm.c`; el
   ícono (tú con tu aura, cuatro enemigos que te apuntan y una gema) lo dibuja
-  `herramientas/iconos.py`. Con el ícono el .exe pesa 116,5 KB (tope 128). Sigue como
+  `herramientas/iconos.py`. Con el ícono el .exe pesaba 116,5 KB (tope 128). Sigue como
   prototipo: faltan los README, el CHANGELOG y quitar las perillas.
+- **Peso: resuelto** (2026-12-02). Un programa vacío ya pesaba 57 KB: era el arranque
+  del runtime de C que mete el compilador. Sin él (`-nostdlib`, entrada propia en la
+  base) todos los .exe bajan a la mitad: swarm 116,5 → 62,5 KB, cube 106 → 52,5,
+  typing 111,5 → 58, dot 90 → 36,5. Llenado y consumo pasan igual, y las fotos de
+  cube, typing y dot salen idénticas. En swarm, una partida con la misma semilla es
+  idéntica hasta ~1,5 min y después se separa: las funciones matemáticas ahora son las
+  de Windows y no las que traía el compilador, y la mínima diferencia de decimales
+  crece con el tiempo. El simulador sigue con el runtime normal; como sus resultados
+  son estadísticos, no cambia nada.
 - **Llenado y consumo: revisados** (2026-12-01). `llenado.ps1 swarm` pasa en todos los
   estados y en los dos idiomas (inicio, jugando, en pausa, tarjetas de mejora,
   resultado); los nombres más largos («Velocidad», «Fire rate», «Cadencia») caben en la

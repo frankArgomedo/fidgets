@@ -1115,11 +1115,13 @@ static void focus(int f) { focused = f; if (!f) pause_game(); widget_redraw(); }
     X(pending) X(level_t) X(card_item) X(card_n) X(tail_acc)
 #define SAVE_SIZE(v) + sizeof v
 enum { SAVE_BYTES = 0 SAVE_VARS(SAVE_SIZE) };
+/* fijo, no en la pila: un arreglo de más de 4 KB en la pila necesita el sondeo de pila
+ * del runtime de C, que el .exe no lleva (ver FIDGETS_NOCRT en widget.c) */
+static unsigned char save_buf[SAVE_BYTES];
 
 static void save_game(void) {
     if (state != PLAY && state != CARDS) { widget_save(SAVE_VERSION, NULL, 0); return; }
-    unsigned char b[SAVE_BYTES];   /* ~12 KB en la pila: solo al abrir y al cerrar */
-    unsigned char *p = b;
+    unsigned char *b = save_buf, *p = b;
 #define SAVE_PUT(v) memcpy(p, &v, sizeof v); p += sizeof v;
     SAVE_VARS(SAVE_PUT)
     widget_save(SAVE_VERSION, b, SAVE_BYTES);
@@ -1144,7 +1146,7 @@ static int save_ok(void) {
 }
 
 static void load_game(void) {
-    unsigned char b[SAVE_BYTES];   /* ~12 KB en la pila: solo al abrir y al cerrar */
+    unsigned char *b = save_buf;
     if (!widget_load(SAVE_VERSION, b, SAVE_BYTES)) return;
     const unsigned char *p = b;
 #define SAVE_GET(v) memcpy(&v, p, sizeof v); p += sizeof v;

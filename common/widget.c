@@ -18,6 +18,18 @@
 #include <math.h>
 #include "widget.h"
 
+/* Sin el arranque del runtime de C (build.ps1 compila con FIDGETS_NOCRT y -nostdlib):
+ * ese arranque pesaba ~55 KB en cada .exe (un programa vacío ocupaba 57 KB) y aquí no
+ * hace falta nada de lo que prepara (argumentos: GetCommandLineW; sin constructores
+ * ni stdio). Las funciones de C que se usan (matemática, memcpy) se importan igual de
+ * ucrtbase.dll, que viene con Windows 10 y 11. Las herramientas (swarm_sim) compilan
+ * con el runtime normal y no definen FIDGETS_NOCRT. */
+#ifdef FIDGETS_NOCRT
+int main(void);
+void __main(void) {}   /* gcc lo llama al empezar main (constructores); en C no hay */
+void fidgets_entry(void) { ExitProcess((UINT)main()); }
+#endif
+
 #ifndef CREATE_WAITABLE_TIMER_HIGH_RESOLUTION
 #define CREATE_WAITABLE_TIMER_HIGH_RESOLUTION 0x00000002
 #endif

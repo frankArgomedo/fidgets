@@ -13,15 +13,25 @@ if (-not (Get-Command zig -ErrorAction SilentlyContinue)) {
     $env:Path = [Environment]::GetEnvironmentVariable('Path', 'User') + ';' + $env:Path
 }
 
+# Sin el arranque del runtime de C (~55 KB por .exe): punto de entrada propio
+# (fidgets_entry en common/widget.c); las funciones de C se importan de ucrtbase.dll.
+# -nostdlib quita tambien los encabezados de C, asi que se agregan los de zig.
+$zigLib = ((zig env) -match '^\s*\.lib_dir = ' -replace '^\s*\.lib_dir = "(.*)",\s*$', '$1') -replace '\\\\', '\'
 $flags = @(
     "-target", "x86_64-windows-gnu",
     "-Os", "-s", "-std=c11",
     "-fno-math-errno",
     "-Wall", "-Wno-missing-braces",
-    "-Wl,--subsystem,windows",
+    "-nostdlib", "-DFIDGETS_NOCRT",
+    # sinf+cosf juntos se vuelven sincosf, que ucrtbase no tiene
+    "-fno-builtin-sinf", "-fno-builtin-cosf",
+    # mas de 4 KB de pila en una funcion pide ___chkstk_ms (del runtime): que avise
+    "-Wframe-larger-than=4000",
+    "-isystem", (Join-Path $zigLib "libc\include\any-windows-any"),
+    "-Wl,--subsystem,windows", "-Wl,--entry,fidgets_entry",
     "-I", (Join-Path $root "common")
 )
-$libs = @("-luser32", "-lgdi32", "-lwtsapi32")
+$libs = @("-luser32", "-lgdi32", "-lwtsapi32", "-lkernel32", "-lucrtbase")
 $MAX_KB = 128   # tope del .exe (ver "Animacion y consumo" en CLAUDE.md)
 
 $version = (Get-Content (Join-Path $root "VERSION") -TotalCount 1).Trim()

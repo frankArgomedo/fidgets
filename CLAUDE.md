@@ -36,6 +36,10 @@ regla común (4 > 5).
 
 - `zig cc` (winget `zig.zig`). `.\build.ps1` compila todo; `.\build.ps1 <nombre>` uno.
   Salida en `bin/`. Muestra el tamaño de cada .exe y avisa si pasa el tope (128 KB).
+- Sin el arranque del runtime de C (`-nostdlib`, entrada `fidgets_entry` en la base):
+  ahorra ~55 KB por .exe. Las funciones de C (matemática, `memcpy`) vienen de
+  `ucrtbase.dll`. No hay constructores ni stdio, y ninguna función puede usar más de
+  4 KB de pila (lo grande va `static`; `build.ps1` avisa con `-Wframe-larger-than`).
 - Ajustes: `%APPDATA%\fidgets\<exe>.ini`, una sección por widget (`FIDGETS_INI=ruta`
   la reemplaza en pruebas).
 
@@ -167,7 +171,7 @@ velocidad que va a récord: `cube`, `typing`), *juego* (`dot`, puzles) u *otro*.
   - `FPS_CLOCK` 20: cronómetro con centésimas corriendo.
   - `FPS_COUNTER` 10: contadores en segundos.
 - Topes (medidos con `herramientas/consumo.ps1` el 2026-11-24, con margen):
-  - .exe ≤ 128 KB (íconos incluidos; `build.ps1` avisa).
+  - .exe ≤ 128 KB (íconos incluidos; `build.ps1` avisa; hoy 36–63 KB).
   - Memoria privada ≤ 2,5 MB (hoy 1,5–1,8 MB). Excepción: `cube` ≤ 7 MB (tablas del
     solver, ~3,7 MB; hoy 5,3 MB).
   - CPU en reposo: ≤ 5 ms en 3 s (hoy 0).
