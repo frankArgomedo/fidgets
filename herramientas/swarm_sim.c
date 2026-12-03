@@ -11,7 +11,11 @@
  *                    [minuto de inicio, como SWARM_START] [bot: 0 todos, 1, 2, 3 o 4]
  *                    [esquivar la embestida: 1 sí (por defecto), 0 no]
  * Variables: SIM_HUMANO y SIM_ESTRATEGIA («clave=valor,…», ver HU y ST abajo),
- * SWARM_BOSS, SWARM_BUILD, SWARM_TRACE, SIM_JUMP_DELAY (de antes; = SIM_HUMANO jump).
+ * SWARM_BOSS, SWARM_BUILD, SWARM_TRACE, SIM_JUMP_DELAY (de antes; = SIM_HUMANO jump),
+ * SIM_SALTADOR_VIDA (vida relativa del saltador; en el juego 0.85), SIM_PASIVAS (las 4
+ * pasivas que prefiere el bot, «speed,health,rate,dmg»), SIM_ATAQUES (los ataques que
+ * junta), SIM_TODAS (elige entre todas las mejoras, no entre las 3 que salen) y
+ * SIM_LISTA (una línea «FIN duración techo» por partida).
  */
 #define main swarm_main
 #include "../widgets/swarm/swarm.c"
@@ -51,7 +55,7 @@ static struct {
     float orbit_out;    /* …y más lejos se acerca */
     float mass_r;       /* el que arrastra: radio en que cuenta la masa que lo sigue */
     float orbit_pick;   /* 1: elige hacia qué lado girar; 0: siempre el mismo (8.º argumento) */
-    float cards;        /* tarjetas del que arrastra: 0, 1 o 2 (ver pick_card; 9.º argumento) */
+    float cards;        /* tarjetas del que arrastra y el bot 4: 0, 1, 2 o 3 = al azar (ver pick_from; 9.º argumento) */
     float anticip;      /* ms: decide sobre dónde estarán las cosas (compensa HU.lag; ver bot) */
     float melee_reach;  /* jugador con ataque de cerca: se acerca hasta tener al enemigo a
                          * esta fracción de su alcance (0,8: casi tocándolo) */
@@ -482,29 +486,60 @@ typedef struct { float end, t2, t5, t15, tcap; int level; } Run;
 static float lv_t[LV_N][4000];
 static int lv_runs;
 
-/* tarjeta que elige: al azar, o (el que arrastra al grupo) la build de esquivar */
-static int pick_card(void) {
+/* SIM_PASIVAS = «speed,health,rate,magnet»: las 4 pasivas que prefieren el que arrastra
+ * y el bot 4, en ese orden (en vez de las de ST.cards); para comparar pasivas con la
+ * misma cantidad de tarjetas */
+static int pref_own[4], pref_set;
+/* SIM_ATAQUES = «shot,aura,wave»: los ataques que junta (por defecto todos menos la
+ * órbita, como tus trazas) */
+static int atk_ok = ~(1 << IT_ORBIT), atk_set;
+/* SIM_TODAS = 1: el bot elige entre todas las mejoras posibles, no entre las 3 que salen
+ * (cuánto pesa la suerte de las tarjetas para quien tiene un plan) */
+static int all_opts;
+
+/* elige entre items[0..n): el índice */
+static int pick_from(const int *items, int n) {
     /* como tus partidas: tres ataques (sin órbita) y al máximo; de pasivas velocidad,
      * vida, cadencia y daño (o imán con card_mode 0); nada de área */
     static const int PREF[] = { IT_SPEED, IT_HEALTH, IT_RATE, IT_MAGNET };
     static const int PREF_DMG[] = { IT_SPEED, IT_HEALTH, IT_RATE, IT_DMG };
     int card_mode = (int)ST.cards;
-    const int *pref = card_mode == 2 ? PREF_DMG : PREF;
+    const int *pref = pref_set ? pref_own : card_mode == 2 ? PREF_DMG : PREF;
     if (build_set) {   /* SWARM_BUILD (simular.ps1 -Build): primero las de la lista, en su orden */
         for (int it = 0; it < IT_COUNT; it++) if (lvl[it] < build_lvl[it])
-            for (int i = 0; i < card_n; i++) if (card_item[i] == it) return i;
+            for (int i = 0; i < n; i++) if (items[i] == it) return i;
+    }
+    if ((bot_mode == BOT_KITER || bot_mode == BOT_LOOK) && card_mode == 3) {   /* al azar: sin plan */
+        int i = (int)(brand() * n);
+        return i < n ? i : n - 1;
     }
     if (bot_mode == BOT_KITER || bot_mode == BOT_LOOK) {
-        for (int i = 0; i < card_n; i++) if (card_item[i] < N_ATTACKS && lvl[card_item[i]]) return i;   /* subir un ataque que ya tiene */
+        for (int i = 0; i < n; i++) if (items[i] < N_ATTACKS && lvl[items[i]]) return i;   /* subir un ataque que ya tiene */
         if (card_mode) {   /* como tus trazas: junta tres ataques pronto (disparo, aura, onda) */
             int na = 0;
             for (int a = 0; a < N_ATTACKS; a++) na += lvl[a] > 0;
-            if (na < 3) for (int i = 0; i < card_n; i++) if (card_item[i] < N_ATTACKS && card_item[i] != IT_ORBIT) return i;
+            if (na < 3) for (int i = 0; i < n; i++) if (items[i] < N_ATTACKS && (atk_ok >> items[i] & 1)) return i;
         }
-        for (int p = 0; p < 4; p++) for (int i = 0; i < card_n; i++) if (card_item[i] == pref[p]) return i;
-        for (int i = 0; i < card_n; i++) if (card_item[i] < N_ATTACKS) return i;   /* un ataque nuevo */
+        for (int p = 0; p < 4; p++) for (int i = 0; i < n; i++) if (items[i] == pref[p]) return i;
+        for (int i = 0; i < n; i++) if (items[i] < N_ATTACKS && (!atk_set || (atk_ok >> items[i] & 1))) return i;   /* un ataque nuevo */
+        if (atk_set) for (int i = 0; i < n; i++) if (items[i] >= N_ATTACKS || lvl[items[i]]) return i;   /* no un ataque que no junta */
     }
-    return (int)(rnd() % (unsigned)card_n);
+    return (int)(rnd() % (unsigned)n);
+}
+
+/* tarjeta que elige: al azar, o (el que arrastra al grupo y el bot 4) su build */
+static int pick_card(void) {
+    if (!all_opts) return pick_from(card_item, card_n);
+    int cand[IT_COUNT], nc = 0;   /* lo mismo que deal_cards puede ofrecer */
+    int atk = owned(0, N_ATTACKS), pas = owned(N_ATTACKS, IT_COUNT);
+    for (int i = 0; i < IT_COUNT; i++) {
+        if (lvl[i] >= MAX_LEVEL || build_avoid[i]) continue;
+        if (!lvl[i] && (i < N_ATTACKS ? atk >= MAX_ATTACKS : pas >= MAX_PASSIVES)) continue;
+        cand[nc++] = i;
+    }
+    if (nc == 0) return 0;
+    card_item[0] = cand[pick_from(cand, nc)];
+    return 0;
 }
 
 /* golpes del jefe (por bot): cuántas veces te toca por minuto con jefe en juego y qué
@@ -698,6 +733,35 @@ int main(int argc, char **argv) {
     }
     read_params("SIM_HUMANO", HU_KEYS);
     read_params("SIM_ESTRATEGIA", ST_KEYS);
+    {   /* SIM_SALTADOR_VIDA (vida relativa del saltador, p.ej. 0.70) y SIM_PASIVAS (ver pick_card) */
+        static char v[128];
+        if (GetEnvironmentVariableA("SIM_SALTADOR_VIDA", v, sizeof v) > 0) {
+            float h = (float)atof(v);
+            if (h > 0.05f && h < 5) BK_HP[BK_JUMP] = h;
+        }
+        if (GetEnvironmentVariableA("SIM_PASIVAS", v, sizeof v) > 0 && v[sizeof v - 1] == 0) {
+            int n = 0;
+            for (char *t = strtok(v, ","); t && n < 4; t = strtok(NULL, ",")) {
+                int found = -1;
+                for (int i = N_ATTACKS; i < IT_COUNT; i++) if (!strcmp(t, ITEM_ID[i])) found = i;
+                if (found < 0) { fprintf(stderr, "SIM_PASIVAS: no conozco «%s»\n", t); exit(1); }
+                pref_own[n++] = found;
+            }
+            if (n != 4) { fprintf(stderr, "SIM_PASIVAS: hacen falta 4 pasivas\n"); exit(1); }
+            pref_set = 1;
+        }
+        if (GetEnvironmentVariableA("SIM_ATAQUES", v, sizeof v) > 0 && v[sizeof v - 1] == 0) {
+            atk_ok = 0;
+            for (char *t = strtok(v, ","); t; t = strtok(NULL, ",")) {
+                int found = -1;
+                for (int i = 0; i < N_ATTACKS; i++) if (!strcmp(t, ITEM_ID[i])) found = i;
+                if (found < 0) { fprintf(stderr, "SIM_ATAQUES: no conozco «%s»\n", t); exit(1); }
+                atk_ok |= 1 << found;
+            }
+            atk_set = 1;
+        }
+        all_opts = GetEnvironmentVariableA("SIM_TODAS", NULL, 0) > 0;
+    }
     if (argc > 3 && atoi(argv[3]) > 0) HU.period = (float)atoi(argv[3]);
     REACT = (int)(HU.period * FPS_MOVE / 1000.0f + 0.5f);
     if (REACT < 1) REACT = 1;
@@ -751,7 +815,7 @@ int main(int argc, char **argv) {
     static const char *BOTS[BOT_COUNT] = { "jugador (pelea y recoge gemas)", "que solo huye",
                                            "que arrastra al grupo (build de velocidad y vida)",
                                            "que mira adelante (pesos l_*, tarjetas como el que arrastra)" };
-    static float all_end[4 * 1000];
+    static float all_end[4 * 1000], all_cap[4 * 1000];
     for (bot_mode = 0; bot_mode < BOT_COUNT; bot_mode++) {
         if (only && only != bot_mode + 1) continue;
         int na = 0, g;
@@ -764,6 +828,7 @@ int main(int argc, char **argv) {
                 Run r = play(a);
                 end[i] = r.end; t2[i] = r.t2; t5[i] = r.t5; t15[i] = r.t15; tc[i] = r.tcap; lv[i] = (float)r.level;
                 after[i] = r.tcap >= 0 && r.end < MAX_T ? r.end - r.tcap : -1;   /* cuánto dura tras el techo */
+                all_cap[na] = r.tcap;
                 all_end[na++] = r.end;
             }
             char b[5][8], m2[8], m5[8], m15[8], mc[8], ma[8];
@@ -785,6 +850,8 @@ int main(int argc, char **argv) {
         printf("RES bot=%d p10=%.0f p25=%.0f med=%.0f p75=%.0f p90=%.0f mean=%.1f\n", bot_mode + 1, pct(all_end, na, 0.1f, &g),
                pct(all_end, na, 0.25f, &g), pct(all_end, na, 0.5f, &g), pct(all_end, na, 0.75f, &g), pct(all_end, na, 0.9f, &g),
                na ? sum / na : 0);
+        if (GetEnvironmentVariableA("SIM_LISTA", NULL, 0) > 0)   /* cada partida (pruebas_bots.py junta varios procesos) */
+            for (int i = 0; i < na; i++) printf("FIN %.1f %.1f\n", all_end[i], all_cap[i]);
         static const char *const KN[BK_COUNT] = { "embestida", "salto" };
         int deaths = 0;
         for (int k = 0; k <= BK_COUNT; k++) deaths += kill_by[k];

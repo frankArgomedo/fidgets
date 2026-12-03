@@ -1007,6 +1007,30 @@ una, ~13 min; evaluadas con 768 partidas nuevas, las mismas para todas):
 - b (estimación):
   `l_horizon=0.4179,l_safe=39.46,l_danger=0.4812,l_hit=90.63,l_jump=3e+04,l_gem=4.264,l_atk=5.805,l_orbit_d=79.95,l_orbit=0.3899,l_tan=3.867,l_keep=0.2063,l_still=-0.6775,boss_w=6.196,gem_r=115.2,mass_r=260`
 
+**El techo según la reacción** (2026-12-02/03; cada una buscada desde la mejor, c, con
+esos límites; 768 partidas nuevas):
+
+| Reacción | Límites | Promedio | Mediana |
+|---|---|---|---|
+| reflejos perfectos | `period=22,lag=0,jump=0` | **17:33** | 17:49 |
+| 150 ms | `lag=150,jump=150` | 13:37 | 14:18 |
+| 200 ms (la base) | `lag=200,jump=150` | 13:35 | 14:08 |
+| 250 ms | `lag=250,jump=150` | 9:22 | 10:39 |
+
+- **Bajo los 200 ms casi no se gana nada;** sobre ellos se pierde mucho (−4 min con
+  50 ms más). Tu reacción está justo en ese borde, y por eso el típico (240 ms y algo
+  de error) cae a la mitad que tú.
+- **El juego sí permite durar más** (17:33), pero solo decidiendo en cada cuadro sin
+  retraso: el cierre de las ~13 min es para reacción humana. Lo que mata a ~13 min
+  no es una pared fija del juego sino la presión que crece más rápido de lo que una
+  persona puede reaccionar.
+- La de reflejos perfectos se cortó (había que apagar la laptop) en la generación 21
+  de 30 y se retomó desde su estimación con el mismo paso (`--sigma 0.124`, 10
+  generaciones más): pasó de 16:40 a 17:33. Su estrategia: horizonte corto (0,32 s:
+  con reflejos no necesita prever), margen enorme (`l_safe` ~85), mucho giro
+  (`l_tan` ~10) y poco peso al jefe (`boss_w` ~3–4).
+  `l_horizon=0.3178,l_safe=84.98,l_danger=1.159,l_hit=9.8,l_jump=8387,l_gem=5.168,l_atk=6.537,l_orbit_d=46.3,l_orbit=1.633,l_tan=9.462,l_keep=3,l_still=-0.224,boss_w=3.796,gem_r=161.7,mass_r=186.1`
+
 **Velocidad de las simulaciones** (para no volver a perder tiempo):
 - La laptop (Ryzen AI 7 350, 8 núcleos y 16 hilos) da ~4 veces lo de un solo proceso
   con 14 a la vez: al trabajar todos los núcleos baja la frecuencia y cada núcleo se
@@ -1107,16 +1131,221 @@ nivel (768 partidas por nivel, las mismas en todos) y mide lo mismo que en tus t
   400 ms, círculo ~200 ms en los tres): confirma que esa medida no sirve para estimar
   la reacción real (los cambios de teclas son demasiado seguidos).
 
-### Dónde estamos en el plan (2026-12-02)
+### Paso 5: las pruebas con los bots calibrados (2026-12-03)
+`herramientas\pruebas_bots.py`: cada prueba con techo (estrategia c, 200 ms), «tú»,
+típico (el «tú» con límites de típico) y, en las de jefes, el techo con reflejos
+perfectos; 448 partidas por prueba y bot (224 el perfecto), las mismas semillas en
+todas. Perillas nuevas del simulador: `SIM_SALTADOR_VIDA`, `SIM_PASIVAS` (las 4 pasivas
+que prefiere el bot, en orden) y `SIM_LISTA`. Medianas (promedio entre paréntesis
+cuando importa):
+
+| Prueba | Techo | «Tú» | Típico | Perfecto |
+|---|---|---|---|---|
+| normal (bolsa de jefes) | 14:09 | 10:45 | **5:56** | 17:49 |
+| solo embestidores | 16:55 | 12:07 | 7:42 | 18:51 |
+| solo saltadores, vida ×0,85 (hoy) | 12:23 (11:22) | 8:46 (8:28) | 5:05 (5:34) | 16:37 |
+| solo saltadores, vida ×0,70 | 12:46 (11:46) | 9:42 (8:56) | 5:14 (5:50) | 16:48 |
+| sin velocidad (`-speed`) | 11:16 | 11:12 | 10:23 | — |
+| build completa desde el min 8, con velocidad | 14:15 | 12:06 | 10:54 | — |
+| ídem con alcance en vez de velocidad | 11:42 | 11:45 | 11:22 | — |
+| pasivas: imán en lugar de velocidad (imán primero) | 10:20 | 7:18 | 6:18 | — |
+| imán en lugar de vida | 7:10 | 6:06 | 4:48 | — |
+| imán en lugar de cadencia | 12:24 | 9:05 | 5:33 | — |
+| imán en lugar de daño | 13:48 | 10:08 | 5:52 | — |
+| alcance en lugar de daño | 13:36 | 10:56 | 5:42 | — |
+
+(Las pasivas del bot, en orden de preferencia: velocidad, vida, cadencia, daño; el
+cambio deja la nueva en el lugar de la que sale. Tres ataques primero, igual en todas.)
+
+**Jefes**
+- **El saltador es mucho más difícil que el embestidor**, para todos: solo saltadores
+  cuesta ~4:30 al techo, ~3:20 al «tú» y ~2:40 al típico frente a solo embestidores.
+  Antes (bot 1, al azar) costaban lo mismo: con bots que esquivan bien, el embestidor
+  casi no pega (el «tú» 0,01 golpes/min) y el saltador sí (0,9/min; el típico 2,2/min,
+  y es el golpe final en el 39 % de sus muertes).
+- **Vida ×0,70 ayuda poco:** +23 s al techo, +56 s al «tú», +9 s al típico (mueren el
+  59 % de los saltadores en vez del 53 % con el «tú»; 88 s en vez de 97). No cierra la
+  diferencia con el embestidor; lo que cuesta es esquivarlo, no matarlo.
+- Con reflejos perfectos el saltador casi no pega (0,02–0,04/min): **se puede esquivar
+  siempre**. El embestidor sí le pega al perfecto (0,4–0,5/min, golpe final en el
+  20–40 % de sus muertes), pero el «tú» lo esquiva casi siempre a 200 ms: es su
+  estrategia (poco peso al jefe, `boss_w` ~4), no un golpe inevitable.
+- **Sin agujeros:** ninguna partida del perfecto llegó al corte de los 30 min (p75
+  18:39 en la partida normal, 19:51 con solo embestidores).
+
+**Pasivas** (con la misma cantidad de tarjetas)
+- **Vida es la más valiosa** para los tres: sin ella, el que peor queda de todas las
+  pruebas (techo 7:10, «tú» 6:06).
+- Imán, daño y alcance valen parecido (cambiar daño por imán o alcance: −35 s a +10 s).
+  **El imán no es una trampa**; es una de las tres pasivas flojas.
+- Cadencia vale bastante más que daño (imán por cadencia: −1:45 al techo, −1:40 al
+  «tú»).
+- **El orden importa mucho, sobre todo para el típico.** Sin velocidad (con vida
+  primero) el típico pasa de 5:56 a **10:23** y completa la build el 65 % de las veces
+  (con velocidad primero, el 5 %); el «tú» casi igual (11:12) y el techo pierde (11:16).
+  Con el imán primero (imán por velocidad), el típico queda en 6:18.
+- **La velocidad premia la habilidad:** con la build completa desde el min 8, velocidad
+  en vez de alcance da +2:33 al techo, +21 s al «tú» y −28 s al típico. Para quien
+  reacciona lento, moverse más rápido no ayuda (llega antes a donde no debía).
+
+**Dificultad y cierre**
+- El típico dura **5:56 de mediana**, cerca del objetivo de ~4–5 min (ver «Con qué
+  jugador se calibra»); el «tú» 10:45 y el techo 14:09.
+- Con la build completa (desde el min 8) los tres caen entre los ~11 y ~14 min: el
+  cierre sigue ahí con cualquier jugador; el techo dura ~5 min tras completarla, el
+  «tú» ~3 y el típico ~2:20.
+
+### Estudio de las tarjetas (2026-12-03)
+`herramientas\estudio_tarjetas.py`, con techo, «tú» y típico, 336 partidas por prueba y
+bot. Perillas nuevas del simulador: `cards=3` (elige al azar, sin plan), `SIM_TODAS`
+(elige entre todas las mejoras posibles, no entre las 3 que salen) y `SIM_ATAQUES` (los
+tres ataques que junta). Hoy las tarjetas son 3 al azar entre todo lo que se puede
+tomar, sin preferencia ni volver a tirar. Medianas:
+
+**¿Importa elegir?** Muchísimo, y más cuanto mejor juegas:
+
+| | Techo | «Tú» | Típico |
+|---|---|---|---|
+| tus tarjetas (3 ataques, velocidad, vida, cadencia, daño) | 14:01 | 10:43 | 5:54 |
+| vida primero | 13:58 | 11:07 | 6:54 |
+| al azar | **6:22** | **6:17** | **4:40** |
+
+**¿Pesa la suerte de las 3 que salen?** Poco en la mediana: eligiendo entre todas, tus
+tarjetas ganan +14 s / +5 s / −19 s. Sí recorta la mala suerte (el «tú»: p25 de 7:08 a
+9:27) y ayuda al típico con vida primero (6:54 → 8:21).
+
+**Cada pasiva tomada primero** (luego las de siempre):
+
+| Primero | Techo | «Tú» | Típico |
+|---|---|---|---|
+| velocidad | 14:01 | 10:43 | 5:54 |
+| vida | 13:58 | 11:07 | 6:54 |
+| cadencia | 13:51 | 11:26 | 6:10 (build 23 %) |
+| daño | 13:48 | 10:21 | 5:34 |
+| alcance | 13:29 | 10:58 | 5:52 |
+| **imán** | **10:53** | **6:34** | **5:05** |
+
+**Pasivas con la build completa** (desde el min 8; disparo, aura, onda): las 15
+combinaciones de 4 de 6. Lo que más pesa:
+- **Sin vida:** −3 a −4 min al techo (~10–11:18), −1 a −2:40 al «tú».
+- **Sin velocidad:** −2:40 al techo; al «tú» casi nada; **el típico dura más sin ella**
+  (vida+cadencia+daño+alcance 11:22, su mejor combinación, contra 10:48).
+- Sin cadencia: ~−1 min. La cuarta: daño ≈ alcance > imán (el imán ~−1 min al «tú» y al
+  típico).
+- De la mejor a la peor combinación: 4:30 al techo, 2:40 al «tú», 2:20 al típico.
+- Orden de valor tarde: **vida > velocidad (solo para el que esquiva bien) > cadencia >
+  daño ≈ alcance > imán**.
+
+**Ataques:**
+
+| | Techo | «Tú» | Típico |
+|---|---|---|---|
+| empezar con disparo | 14:28 | 11:23 | 7:26 |
+| empezar con aura | 14:11 | 10:46 | 5:39 |
+| empezar con onda | 14:25 | 11:00 | 5:54 |
+| **empezar con órbita** | 13:09 | **7:45** | 5:06 |
+| juntar disparo+aura+onda | 14:41 | 11:10 | 6:18 |
+| juntar disparo+órbita+onda | 12:51 | 11:15 | 6:55 |
+| juntar disparo+aura+órbita | 12:24 | 8:36 | 5:10 |
+| juntar aura+órbita+onda | 12:49 | **6:54** | 4:37 |
+| con la build completa desde el min 8 (los 4 tríos) | 13:11–14:31 | 11:26–12:03 | 10:20–10:48 |
+
+- **La regla de los 4 inicios parejos (±20 %) no se cumple:** con el «tú», órbita queda
+  −32 % frente a disparo; con el típico, órbita −31 % y aura −24 %.
+- Hacen falta disparo **y** onda: el trío sin uno de los dos es el que se cae.
+- Tarde, los ataques casi no importan (los 4 tríos a ~40 s con el «tú»): el problema de
+  la órbita es el comienzo.
+
+**Lo que corrige de antes:** el imán *sí* es una trampa, pero **tomado pronto** (−4 min
+al «tú»); como cuarta pasiva solo es floja. Falta entender por qué pronto cuesta tanto
+(¿ocupa el lugar de vida y velocidad cuando más falta hacen, o cambia cómo se mueve el
+bot al ir por gemas lejanas?).
+
+### Rehacer las tarjetas (decidido el 2026-12-03)
+Tras el estudio de arriba: **dirección «situacional, sin trampas»**. Ninguna tarjeta es
+mala en todo; cada una vale según el momento, lo que ya tienes y cómo juegas. Se
+mantiene algo de jerarquía (que elegir importe), pero sin trampas ni imprescindibles y
+con más de una build buena. Descartadas: «jerarquía clara» (lo de hoy: una build
+correcta y trampas para quien no sabe) y «todo vale parecido» (elegir pierde peso).
+
+**Fijo:** se elige entre **3 tarjetas** al subir de nivel. Todo lo demás se puede
+revisar: cuántas mejoras hay y cuáles, si se puede tener todo (hoy no: cupos de 3
+ataques y 4 pasivas), cómo sube cada una por nivel, y la experiencia.
+
+**¿Convergen los estilos?** En el movimiento, no: tres búsquedas del techo llegaron a lo
+mismo (~13:20) con pesos distintos (pelear o no, masa cerca o lejos), y tú juegas otro
+estilo que también funciona. Comparten mirar ~0,4 s adelante, no caer en el círculo,
+apartarse del jefe y girar alrededor de la masa. En las tarjetas no se sabe: todas las
+búsquedas usaron tus tarjetas fijas, y el estudio sugiere una sola build dominante
+(disparo, aura, onda; velocidad, vida, cadencia, daño).
+
+**Opinión acordada** (los 6 puntos):
+1. **Cada tarjeta resuelve un problema distinto**, como ya hacen los ataques (el disparo
+   mata de lejos, el aura limpia lo pegado, la onda saca del cerco). Las pasivas no lo
+   cumplen: vida resuelve todo (máximo y regeneración: siempre la mejor); el imán no
+   resuelve ningún peligro (las gemas no vencen: solo ahorra caminar; por eso es
+   trampa); daño, cadencia y alcance son multiplicadores intercambiables. Para que sean
+   situacionales, que dependan de lo que tienes (p.ej. alcance fuerte con aura y onda;
+   cadencia con el disparo).
+2. **Cantidad: cerca de las 10 de hoy.** Con 3 al azar, cada mejora de más baja la
+   probabilidad de ver la que necesitas (hoy la suerte pesa poco porque el mazo es
+   chico), y en 240 px cada tarjeta necesita un nombre de ≤ 10 caracteres y un ícono de
+   24 px legibles con opacidad baja. Cambiar *cuáles* antes que *cuántas* (rehacer o
+   quitar el imán, partir la vida).
+3. **No se puede tener todo:** los cupos hacen que elegir importe y que cada partida sea
+   distinta (cada partida deja algo fuera). Se mantienen.
+4. **Progresión por nivel:** primero medir cuánto vale cada subida de cada tarjeta. Con
+   eso, decidir si las primeras subidas pesan más («las recompensas van al principio») y
+   qué cambia en el nivel 5.
+5. **La experiencia va atada:** hoy 34 subidas llegan al techo a los ~9 min, cuando la
+   dificultad alcanza a la build. Si cambian las tarjetas o los niveles, se recalibra la
+   curva de experiencia para que el cruce siga ahí (y el imán, si queda como tarjeta de
+   economía, entra en esa cuenta).
+6. **Criterios para saber que quedó** (los mide el simulador con el «tú» y el típico):
+   - sin trampas: ninguna tarjeta tomada primero cuesta más de ~15 % frente a la mejor;
+   - sin imprescindibles: ninguna build completa pierde más de ~25 % por no tener una;
+   - los 4 inicios dentro de ±20 % (ya decidido);
+   - elegir sigue importando: al azar, más de ~30 % peor que con un plan;
+   - varias builds buenas: una búsqueda automática de la build (sus preferencias como
+     parámetros, como se buscó el movimiento), desde puntos distintos, llega a builds
+     distintas que duran parecido. Si convergen a una, todavía hay una dominante.
+
+**Plan de las tarjetas** (es el paso 6c del plan general):
+
+| # | Paso | Estado |
+|---|---|---|
+| T1 | Ficha por tarjeta: qué problema resuelve, para qué estilo, con qué se combina, cómo sube por nivel (la propongo; decides tú) | falta |
+| T2 | Medir cuánto vale cada nivel de cada tarjeta actual (punto de partida) | falta |
+| T3 | Tarjetas ajustables desde el simulador sin recompilar (sus números como perillas) | falta |
+| T4 | Ajustar hasta pasar los criterios del punto 6, con la búsqueda de builds (preferencias de tarjetas como parámetros de `buscar_estrategia.py`) | falta |
+| T5 | Recalibrar la curva de experiencia (techo a los ~9 min) | falta |
+| T6 | Llevarlo al juego y que lo juegues (lo que ningún bot reemplaza: si se siente bien) | falta |
+| T7 | Rehacer los bots con las tarjetas nuevas: volver a buscar el techo y el «tú» (sus pesos se ajustaron con las tarjetas de hoy; el «tú» con tus trazas nuevas) y repetir las pruebas del paso 5 | falta |
+
+### Dónde estamos en el plan (2026-12-03)
 | # | Paso | Estado |
 |---|---|---|
 | 1 | Bots con todo como parámetro | hecho (más el bot 4, que aguanta la reacción humana) |
-| 2 | Bot «tú» calibrado con tus trazas | hecho: el «tú» (diferencia 0,66; dura ~11:10) |
+| 2 | Bot «tú» calibrado con tus trazas | hecho: el «tú» (diferencia 0,66; dura 9:47 de promedio, 11:02 de mediana) |
 | 3 | Jugador típico | hecho, sintético: típico 6:25 de promedio y flojo 4:29 (sin trazas de otras personas) |
-| 4 | Techo humano | en curso: techo por reacción (desde la mejor, c; 768 partidas nuevas): 150 ms 13:37 (mediana 14:18), 200 ms 13:35 (14:08), 250 ms 9:22 (10:39). Falta terminar reflejos perfectos (`period=22,lag=0,jump=0`): quedó en la generación 21 de 30 (mejor vista 17:19), retomar con `--desde` esta estimación y `--sigma 0.124 --gens 10`: `l_horizon=0.3547,l_safe=70.53,l_danger=0.9925,l_hit=16.83,l_jump=6460,l_gem=2.405,l_atk=7.706,l_orbit_d=50.78,l_orbit=1.908,l_tan=8.556,l_keep=2.154,l_still=1.662,boss_w=5.734,gem_r=159,mass_r=217.5` |
-| 5 | Repetir las pruebas de jefes y de la partida con los tres | falta |
-| 6 | Decidir vida del saltador, pasivas e imán, cierre de las ~12 min | falta |
-| 7 | Vórtice | falta |
+| 4 | Techo humano | hecho: 13:35 con 200 ms (150 ms igual, 250 ms 9:22); reflejos perfectos 17:33 |
+| 5 | Repetir las pruebas de jefes y de la partida con los tres | hecho (ver «Paso 5»), más el «Estudio de las tarjetas» |
+| 6a | Cierre de las ~12 min | **decidido: se queda** (funciona con los tres jugadores) |
+| 6b | Saltador | por decidir: vida ×0,70 ayuda poco (+9 a +56 s); lo difícil es esquivarlo (aviso más largo, círculo más chico…). Se decide junto con las tarjetas (la vida y la velocidad cambian cuánto pega) |
+| 6c | Tarjetas (y experiencia) | **rehacerlas**: ver «Rehacer las tarjetas», pasos T1–T7 |
+| 7 | Vórtice | falta (probado con los mismos bots, después de 6) |
+
+**Para no olvidar** (además de las tablas):
+- El widget no cambió de comportamiento desde el 2026-12-02: todo lo de los pasos 1–5
+  es del simulador. Lo único tocado en `swarm.c`: `BK_HP` dejó de ser `const` para que
+  el simulador cambie la vida del saltador.
+- Herramientas nuevas: `buscar_estrategia.py` (techo y «tú»), `niveles.py`,
+  `pruebas_bots.py`, `estudio_tarjetas.py`, `ver_bot.ps1`. Los bots (techo, «tú»,
+  típico, perfecto) están definidos en `pruebas_bots.py`.
+- Más partidas tuyas con traza (`SWARM_TRACE`) siempre ayudan al «tú»; otras personas
+  no van a jugar (el típico queda sintético).
+- Al terminar swarm: quitar las perillas de prueba del widget (`SWARM_*`), README,
+  CHANGELOG y quitar `PROTOTIPO`.
 
 ## Por decidir
 
@@ -1152,12 +1381,11 @@ nivel (768 partidas por nivel, las mismas en todos) y mide lo mismo que en tus t
   de la cola y el daño sin tope.
 - **Tipos de jefe:** decididos (2026-12-02), ver «Tipos de jefe». Hecho el saltador;
   falta el vórtice.
-- **Bots por referencia** (jugador típico, tú, techo humano, perfecto): ver «Con qué
-  jugador se calibra». Antes de decidir la vida del saltador, las pasivas y el cierre.
-  Paso 1 hecho; la forma de decidir que aguanta 200 ms es el bot 4. La búsqueda
-  automática de sus pesos está hecha y corriendo (techo humano); ver «Dónde estamos en
-  el plan».
-  Pendiente: que jueguen 2 o 3 personas más con traza.
+- **Bots por referencia** (jugador típico, tú, techo humano, perfecto): hechos
+  (pasos 1–5, 2026-12-03); ver «Dónde estamos en el plan». Otras personas no van a
+  jugar con traza: el típico queda sintético.
+- **Tarjetas y experiencia:** se rehacen (dirección «situacional, sin trampas»); ver
+  «Rehacer las tarjetas».
 
 ## Lo que necesita la base
 - **Guardar un bloque de estado: hecho** (2026-12-01). `widget_save` / `widget_load`

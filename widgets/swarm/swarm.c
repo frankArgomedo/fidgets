@@ -187,7 +187,9 @@ static float ch_speed(float m) { return CH_SPD * (1 + 0.045f * (m > 4 ? m - 4 : 
 /* tipos de jefe (ideas/swarm.md): todos son EN_BOSS (tamaño, daño, resistencias, gema
  * grande); cambia lo que hacen. Salen de una bolsa (next_kind). */
 enum { BK_CHARGE, BK_JUMP, BK_COUNT };
-static const float BK_HP[BK_COUNT] = { 1.0f, 0.85f };   /* vida relativa: el saltador pasa tiempo en el aire */
+/* vida relativa: el saltador pasa tiempo en el aire. No es const solo para que el
+ * simulador la cambie (SIM_SALTADOR_VIDA) */
+static float BK_HP[BK_COUNT] = { 1.0f, 0.85f };
 /* saltador: camina; cada JP_WALK_T s (si se ve) se aplasta JP_SQUASH_T s y salta: marca un
  * círculo de JP_R px donde vas a estar en JP_LEAD s si sigues igual (quieto: donde estás),
  * vuela JP_AIR_T s (no toca ni recibe daño) y cae en el
