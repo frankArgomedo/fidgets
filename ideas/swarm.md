@@ -1317,7 +1317,7 @@ búsquedas usaron tus tarjetas fijas, y el estudio sugiere una sola build domina
 | T1 | Ficha por tarjeta: qué problema resuelve, para qué estilo, con qué se combina, cómo sube por nivel (la propongo; decides tú) | hecho (ver «Decidido» abajo) |
 | T2 | Medir cuánto vale cada nivel de cada tarjeta actual (punto de partida) | hecho (ver «T2» abajo) |
 | T3 | Tarjetas ajustables desde el simulador sin recompilar (sus números como perillas) | hecho (ver «T3» abajo) |
-| T4 | Ajustar hasta pasar los criterios del punto 6, con la búsqueda de builds (preferencias de tarjetas como parámetros de `buscar_estrategia.py`) | falta |
+| T4 | Ajustar hasta pasar los criterios del punto 6, con la búsqueda de builds (preferencias de tarjetas como parámetros de `buscar_estrategia.py`) | hecho: v9 (ver «T4» abajo), más reponer con 8 s y la curva nueva |
 | T5 | Recalibrar la curva de experiencia (techo a los ~9 min) | falta |
 | T6 | Llevarlo al juego y que lo juegues (lo que ningún bot reemplaza: si se siente bien) | falta |
 | T7 | Rehacer los bots con las tarjetas nuevas: volver a buscar el techo y el «tú» (sus pesos se ajustaron con las tarjetas de hoy; el «tú» con tus trazas nuevas) y repetir las pruebas del paso 5 | falta |
@@ -1484,6 +1484,191 @@ Lo que dice, para T4:
   build completa desde el min 8, y órbita, área e imán desde el min 4). El widget
   compila (67 KB) y el llenado pasa. La partida guardada cambió de formato
   (`SAVE_VERSION` 3): una guardada antes se descarta (no había ninguna).
+
+#### T4: matar no daba respiro → reponer con 8 s de demora (decidido el 2026-12-03)
+En T2 la onda temprano hacía durar *menos*. No es el empuje sino el **daño**: con la
+onda sin daño, el «tú» pasa de 2:29 a 3:11 (min 3, build congelada). Tampoco son las
+gemas (sin ir por ellas pasa igual) ni la build congelada (tomando tarjetas, igual).
+La causa: con el cupo de 54 lleno, cada enemigo muerto **se repone al instante** (la
+aparición va a ~3,5 por segundo y solo se frena por el cupo) en el borde, **por
+cualquier lado, también por delante**. Para quien arrastra al grupo, matar convierte a
+los que venían detrás en nuevos que salen al paso. Por eso daño y área valían poco.
+
+Probado (`SIM_REAPARECER`: el lugar de un muerto queda ocupado unos segundos antes de
+que aparezca otro), 336 partidas, promedios:
+
+| Demora | Techo | «Tú» | Típico | Al azar / plan (techo, «tú», típico) | Onda al min 3, sin → con nv 2 (techo, «tú», típico) |
+|---|---|---|---|---|---|
+| 0 s (antes) | 13:20 | 9:40 | 6:34 | 57, 71, 74 % | 2:33→2:20, 2:59→2:29, 2:10→1:57 |
+| 2 s | 14:05 | 10:20 | 6:32 | | 2:36→2:25, 3:00→2:30, 2:13→2:00 |
+| 4 s | 14:34 | 11:09 | 6:49 | | 2:32→2:27, 3:04→2:42, 2:16→2:07 |
+| **8 s** | 15:10 | 12:24 | 7:42 | 57, 59, 69 % | 2:36→2:36, 3:07→2:57, 2:20→2:21 |
+| 12 s | 15:28 | 13:19 | 8:21 | 53, 56, 66 % | 2:38→2:41, 3:16→3:05, 2:27→2:21 |
+| 16 s | 15:29 | 13:38 | 8:52 | 50, 56, 64 % | 2:36→2:50, 3:22→3:15, 2:32→2:35 |
+
+- **Decidido: 8 s.** Ahí la onda deja de estorbar (al «tú», que arrastra al grupo, le
+  cuesta 10 s y así se queda: matar le sirve poco a ese estilo, y eso es situacional);
+  más demora solo alarga las partidas. Elegir pesa más (al azar el «tú» queda en 59 %
+  del plan, antes 71 %).
+- **Reabre la dificultad:** las partidas se alargan (el «tú» +2:44). La curva de vida de
+  los enemigos se ajusta junto con T5 para que el cierre siga hacia los ~12 min.
+- En el código: `RESPAWN_S` en `swarm.c` (sigue en 0 en el juego hasta T6) y
+  `SIM_REAPARECER`; las herramientas de T4 usan 8. La partida guardada todavía no
+  guarda los lugares ocupados (hace falta al llevarlo al juego).
+
+#### T4: versiones de las tarjetas contra los criterios (2026-12-03)
+`herramientas\criterios.py` (partida entera, 336 partidas por prueba, reponer 8 s):
+inicios parejos (peor ≥ 80 % del mejor), al azar ≤ 70 % del plan, cada pasiva primero
+≥ 85 % de la mejor, sin cada tarjeta ≥ 75 % del plan (la que falta la reemplaza la mejor
+de las que sobran). Promedios del «tú» / típico:
+
+| Versión | Plan | Inicios | Al azar | Peor pasiva primero | Peor «sin» |
+|---|---|---|---|---|---|
+| hoy | 12:24 / 7:42 | 82 / **64 %** | 59 / 69 % | **imán 62 / 62 %** | **vida 63**, disparo 67 % |
+| v1 | 10:33 / 6:48 | 82 / **76 %** | **70 / 80 %** | **armadura 81 / 79 %** | **disparo 72**, vida 73 % |
+| v2 | 12:57 / 9:46 | 90 / 86 % | **71** / 68 % | 95 / 89 % | **disparo 65**, vida 73 % (típico) |
+| v3 | 13:09 / 10:17 | 92 / 87 % | **77 / 71 %** | 97 / 92 % | disparo **73**, vida **74 %** (típico) |
+| **v4** | 14:32 / 12:31 | 96 / 90 % | **76** / 67 % | 96 / 94 % | vida 83 / 80 % |
+
+Las versiones (`SIM_TARJETAS`; todas sin imán, radio base 28, con armadura):
+- **v1:** vida +25 de máximo por nivel y regeneración 0,1/s por nivel; armadura 1 por
+  nivel; el salto del nv 5 de los ataques repartido; órbita con 2 bolas desde el nv 1;
+  aura frena desde el nv 3 (15 / 20 / 30 %); onda con la mitad de daño (8–12) y más
+  empuje (24–40); pasivas con más peso en las primeras subidas (daño 1,15 / 1,28 / 1,39 /
+  1,48 / 1,55; cadencia 0,90 → 0,64; área 1,12 → 1,45; área en el disparo hasta ×2;
+  velocidad 77 / 83 / 88 / 93 / 98).
+- **v2:** armadura 2 / 3,5 / 5 / 6 / 7; regeneración 0,15 por nivel; aura más fuerte al
+  principio (radio 26–36, daño 6–10); órbita daño 12–18; algo de salto en el nv 5 del
+  disparo (4 proyectiles, cada 0,75 s) y de la onda (90 px). Plan del bot: vida primero.
+- **v3:** armadura hasta 8; órbita más lejos (34–44 px); onda daño 10–16.
+- **v4:** niveles 4–5 de los ataques mucho más fuertes (premiar enfocarse): disparo
+  atraviesa 2 y cada 0,7 s; aura radio 40, daño 12, frena 40 %; órbita 48 px, vuelta
+  1,3 s, daño 22; onda cada 2,6 s, 96 px, daño 20, empuje 46.
+
+Lo que mostró:
+- Sin trampas y sin imprescindibles se logra (v4: toda pasiva primero 94–100 %; sin
+  cualquier tarjeta ≥ 80 %), y los inicios quedan parejos (90–96 %).
+- **La tensión es «elegir importa»:** antes, buena parte de lo que perdía el azar era
+  caer en trampas (el imán). Con las tarjetas parejas, al azar el «tú» llega al 76 %.
+  Premiar el enfoque (v4) ayudó al típico (67 %) pero no al «tú».
+- **Todo dura mucho más** (v4: «tú» 14:32, típico 12:31; antes 9:40 y 6:34): con
+  partidas largas todos llegan a la build completa, también el que elige al azar, y
+  elegir pesa menos. Hay que recalibrar la dificultad antes de juzgar este criterio.
+- Las pasivas quedaron casi iguales entre sí (94–100 %): cuidado con «todo vale
+  parecido». La búsqueda de builds dirá si hay varias builds buenas *distintas*.
+
+v4 como `SIM_TARJETAS` (para `criterios.py --tarjetas` o `buscar_estrategia.py`):
+
+```
+off=magnet;on=armor;magnet=28,28,28,28,28,28;health=100,125,150,175,200,225;regen=0,0.15,0.3,0.45,0.6,0.75;armor=0,2,4,5.5,7,8;shot_n=1,2,2,3,4;shot_dmg=10,10,13,15,18;shot_cd=1,0.95,0.9,0.85,0.7;shot_pierce=0,0,1,1,2;aura_r=26,30,32,36,40;aura_dmg=6,7,8,10,12;aura_slow=0,0,0.15,0.25,0.4;orb_n=2,2,3,3,4;orb_r=34,36,38,42,48;orb_t=2,1.9,1.8,1.6,1.3;orb_dmg=12,12,14,18,22;wave_cd=4,3.7,3.4,3,2.6;wave_r=60,66,72,82,96;wave_dmg=10,10,12,16,20;wave_push=24,28,32,38,46;dmg=1,1.15,1.28,1.39,1.48,1.55;rate=1,0.9,0.82,0.75,0.69,0.64;area=1,1.12,1.22,1.31,1.39,1.45;area_shot=1,1.2,1.4,1.6,1.8,2;speed=70,77,83,88,93,98
+```
+
+#### T4: volver a las duraciones de antes (2026-12-03)
+Con v4 y 8 s todo duraba ~5 min más. Primero se probó compensar con los enemigos
+(`SIM_CURVA`, factor sobre la curva de vida o de daño, tope de experiencia 60 para
+completar la build hacia los 9 min):
+
+| Curva (v4) | Techo | «Tú» | Típico | Al azar / plan |
+|---|---|---|---|---|
+| vida ×2,28 | 13:11 | 10:10 | 7:09 | 56 / 67 / 76 % |
+| daño ×3,84 | **10:49** | 10:23 | 8:26 | 74 / 76 / 67 % |
+| vida ×1,6, daño ×2,2 | 11:44 | 10:00 | 7:46 | 66 / 69 / 70 % |
+
+- Subir el daño hace una **pared**: el techo dura casi lo mismo que el «tú» (jugar mejor
+  no se nota). Descartado.
+- Subir la vida ×2,28 mantiene las diferencias, pero desde el min 8 matar se apaga (un
+  básico pide ~50 disparos en el min 10; antes 4) y la recta final sería solo esquivar.
+- **Decidido (2026-12-03): bajar el poder de las tarjetas**, sobre todo lo defensivo
+  (vida, armadura y regeneración juntas aguantaban demasiado), con una curva de vida
+  moderada:
+  - **v5:** vida hasta 200, regeneración hasta 0,5/s, armadura hasta 6.
+  - **v6:** vida 100 / 115 / 130 / 145 / 160 / 175, armadura hasta 3,5.
+  - **v7:** armadura 0 / 1,5 / 2,5 / 3 / 3,5 / 4 (en v6, tomada primero quedaba floja).
+- **Curva:** vida de los enemigos ×1,75 (`hp_a=0.36225,hp_b=0.014350`: en el min 10 un
+  básico tiene ~30 veces su vida inicial, antes ~9) y **tope de experiencia 60** (antes
+  85). Duraciones (v6, ×1,7): techo 13:06, «tú» 10:46 (mediana 11:04), típico 7:56
+  (antes 6:34: el típico queda más largo; es sintético y que quien juega peor dure algo
+  más no va contra la dirección). Build completa hacia los 8:20.
+
+**Criterios con v7** (y la curva): pasan todos salvo la armadura tomada primero con el
+típico, 84 % (hace falta 85: dentro del ruido; se da por bueno).
+
+| | «Tú» | Típico |
+|---|---|---|
+| con el plan | 10:35 (10:53) | 8:16 (8:35) |
+| inicios | 93 % | 85 % |
+| al azar | 65 % | 64 % |
+| peor pasiva primero | armadura 90 % | armadura 84 % |
+| peor «sin» | vida 85 % | disparo 80 % |
+
+v7 como `SIM_TARJETAS` (con `SIM_REAPARECER=8` y `SIM_CURVA=hp_a=0.36225,hp_b=0.014350,xp_cap=60`):
+
+```
+off=magnet;on=armor;magnet=28,28,28,28,28,28;health=100,115,130,145,160,175;regen=0,0.1,0.2,0.3,0.4,0.5;armor=0,1.5,2.5,3,3.5,4;shot_n=1,2,2,3,4;shot_dmg=10,10,13,15,18;shot_cd=1,0.95,0.9,0.85,0.7;shot_pierce=0,0,1,1,2;aura_r=26,30,32,36,40;aura_dmg=6,7,8,10,12;aura_slow=0,0,0.15,0.25,0.4;orb_n=2,2,3,3,4;orb_r=34,36,38,42,48;orb_t=2,1.9,1.8,1.6,1.3;orb_dmg=12,12,14,18,22;wave_cd=4,3.7,3.4,3,2.6;wave_r=60,66,72,82,96;wave_dmg=10,10,12,16,20;wave_push=24,28,32,38,46;dmg=1,1.15,1.28,1.39,1.48,1.55;rate=1,0.9,0.82,0.75,0.69,0.64;area=1,1.12,1.22,1.31,1.39,1.45;area_shot=1,1.2,1.4,1.6,1.8,2;speed=70,77,83,88,93,98
+```
+
+**Búsqueda de builds con v7** (`buscar_estrategia.py --espacio tarjetas`: el bot «tú»
+elige entre las 3 que salen la de más peso, y CMA-ES busca los pesos que más duran;
+40 generaciones de 96 partidas por estrategia, ~11 min cada búsqueda; la mejor vista,
+evaluada con 768 partidas nuevas). Desde tres puntos de partida distintos:
+
+| Desde | Dura | Ataques | Pasivas |
+|---|---|---|---|
+| corredor (velocidad, disparo, onda) | 10:29 | disparo, onda, aura | cadencia, daño, vida, velocidad |
+| tanque (aura, órbita, vida, armadura, área) | 10:33 | disparo, órbita, aura u onda | **área**, vida, cadencia, velocidad |
+| cazador (disparo, daño, cadencia) | 10:50 | disparo, onda, aura | vida, cadencia, daño, velocidad |
+| *el plan del bot* | *10:35* | *disparo, aura, onda* | *vida, velocidad, cadencia, daño* |
+
+- **Hay más de una build buena** (dentro de ~3 %): una con órbita y área en vez de
+  onda y daño. Con las tarjetas de antes la búsqueda sugería una sola.
+- **El disparo está en todas** (no es imprescindible: sin él 80–91 %, pero es el mejor).
+- **La armadura no entra en ninguna** (peso mínimo en las seis búsquedas, cortas y
+  largas). No es trampa (tomada primero 84–90 %), pero no se gana un lugar.
+- Las búsquedas cortas (20 generaciones de 32 partidas) dieron lo mismo con más ruido.
+- La «estimación» final de CMA-ES se fue a los extremos (pesos ±5) y dura menos
+  (9:14–9:30): con 11 pesos y este ruido, sirve la mejor vista, no la estimación.
+
+#### T4: la armadura y el daño con papel propio (2026-12-03)
+- **Armadura por porcentaje, salvo los golpes del jefe** (`P_ARMOR_PCT`, `armor_pct`):
+  12 / 22 / 30 / 37 / 43 %. Es la del montón (rodeado, arrastrando al grupo); la vida es
+  la de los jefes. En el plan (vida, velocidad, cadencia, daño), ponerla en lugar del
+  daño: «tú» 107 %, típico 97 %; en lugar de la vida, 76–79 % (no la reemplaza). Con la
+  armadura fija entraba peor (99 %) y la búsqueda nunca la elegía. → **v8**.
+- Búsqueda de builds con v8: la armadura entra en las tres, pero **el daño en ninguna**:
+
+  | Desde | Dura | Ataques | Pasivas |
+  |---|---|---|---|
+  | corredor | 11:29 | disparo, onda, aura | cadencia, velocidad, vida, armadura |
+  | tanque | 11:15 | órbita, aura, disparo | área, vida, velocidad, armadura |
+  | cazador | 11:14 | disparo, onda, aura | velocidad, cadencia, vida, armadura |
+
+- **El daño es del que no esquiva:** la búsqueda usa al «tú». Con el típico, daño en
+  lugar de velocidad ya dura más (104 %). Algo más fuerte (1,20 / 1,36 / 1,50 / 1,62 /
+  1,72): típico 110 % en lugar de velocidad; «tú» 98 % en lugar de cadencia. → **v9**.
+- **v9 pasa los cuatro criterios** (plan vida, velocidad, cadencia, armadura):
+
+  | | «Tú» | Típico |
+  |---|---|---|
+  | con el plan | 11:20 (11:45) | 8:02 (8:15) |
+  | inicios | 94 % | 83 % |
+  | al azar | 64 % | 69 % |
+  | peor pasiva primero | área 90 % | armadura 88 % |
+  | peor «sin» | vida 84 % | disparo 80 % |
+
+- Quinto criterio (varias builds buenas): sí, tres builds distintas dentro de ~2 %
+  (con v8; las pasivas que se dejan fuera cambian según el estilo).
+- Pendiente para T5: con v9 el «tú» dura algo más que su objetivo (mediana 11:45; tus
+  partidas 10:49): afinar la curva (×1,75 → ~×1,85) al recalibrar.
+
+v9 = v7 con `armor=0,0,0,0,0,0;armor_pct=0,0.12,0.22,0.30,0.37,0.43` y
+`dmg=1,1.2,1.36,1.5,1.62,1.72`.
+
+En el código: `HP_A`, `HP_B`, `DMG_A`, `DMG_B`, `SPD_K`, `XP_STEP` y `XP_CAP` dejaron
+de ser constantes (`SIM_CURVA`); el juego sigue con los valores de antes hasta T6.
+
+**Resuelto en T4:** quedan las 10 (4 ataques; daño, cadencia, área, velocidad, vida y
+armadura). Área se ganó su lugar con órbita y aura (build del tanque), la armadura con
+su papel nuevo y el daño con quien no esquiva. Lo que se discutió antes:
 
 **Abierto para T4: ¿qué tarjetas quedan?** Lo fijo es elegir entre 3; el mazo no.
 T2 dice que hoy área y daño no tienen papel propio. En T4 se prueba darles uno y, si no

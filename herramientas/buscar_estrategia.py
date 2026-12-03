@@ -18,6 +18,9 @@ no se nombra, el valor por defecto del simulador). --fijos deja valores sin busc
 --objetivo parecido busca el bot «tú»: el que más se parece a tus trazas (SWARM_TRACE)
 en lo que mide comparar_traza.py (SIMIL, abajo), en vez del que más dura; conviene
 --partidas 4 (cada estrategia graba y lee sus trazas).
+--espacio tarjetas busca la build en vez del movimiento (T4 del plan de las tarjetas): los
+pesos con que el bot elige tarjetas (c_*, ver pick_from en swarm_sim.c); el movimiento va
+en --fijos (con c_pick=1). --tarjetas y --reaparecer pasan SIM_TARJETAS y SIM_REAPARECER.
 Escribe en la carpeta: busqueda.csv (cada generación) y mejor.txt (la estrategia final
 y su evaluación).
 """
@@ -46,6 +49,11 @@ SPACE = [
     ("gem_r", 30, 260, False, 120),
     ("mass_r", 60, 260, False, 170),
 ]
+
+# --espacio tarjetas: el peso de cada mejora (de las que salen toma la de más peso) y
+# cuánto suma ya tenerla (positivo: sube lo que tiene; negativo: prefiere lo nuevo)
+CARD_SPACE = [("c_owned", -5, 5, False, 1)] + [(f"c_{it}", -5, 5, False, 0) for it in
+              ("shot", "aura", "orbit", "wave", "dmg", "rate", "area", "speed", "health", "armor")]
 
 
 def parse_kv(s):
@@ -227,7 +235,17 @@ def main():
     ap.add_argument("--sigma", type=float, default=0.2)
     ap.add_argument("--objetivo", choices=("duracion", "parecido"), default="duracion")
     ap.add_argument("--trazas", default=os.path.join(os.environ.get("APPDATA", ""), "fidgets", "swarm_trazas.txt"))
+    ap.add_argument("--espacio", choices=("movimiento", "tarjetas"), default="movimiento")
+    ap.add_argument("--tarjetas", default="")
+    ap.add_argument("--reaparecer", default="")
     a = ap.parse_args()
+    global SPACE
+    if a.espacio == "tarjetas":
+        SPACE = CARD_SPACE
+    if a.tarjetas:
+        os.environ["SIM_TARJETAS"] = a.tarjetas
+    if a.reaparecer:
+        os.environ["SIM_REAPARECER"] = a.reaparecer
     os.makedirs(a.salida, exist_ok=True)
     simil = a.objetivo == "parecido"
     if simil:

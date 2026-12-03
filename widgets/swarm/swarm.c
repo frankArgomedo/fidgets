@@ -168,6 +168,7 @@ static float P_MAGNET[6] = LV6(F_MAG);   /* px */
 static float P_HP[6]    = LV6(F_HP);     /* vida máxima; al tomarla cura lo que suma */
 static float P_REGEN[6] = LV6(F_REGEN);  /* vida por segundo */
 static float P_ARMOR[6] = LV6(F_ZERO);   /* daño que se resta a cada golpe (mínimo 1) */
+static float P_ARMOR_PCT[6] = LV6(F_ZERO);   /* parte del golpe que se quita, salvo los del jefe */
 /* tarjetas que no salen (la armadura todavía no está en el juego) */
 static int ITEM_OFF[IT_COUNT] = { [IT_ARMOR] = 1 };
 
@@ -178,8 +179,9 @@ static float shot_area(void) { return P_AREA_SHOT[lvl[IT_AREA]]; }
 static float speed(void)    { return P_SPEED[lvl[IT_SPEED]]; }
 static float magnet(void)   { return P_MAGNET[lvl[IT_MAGNET]]; }
 static float hp_max(void)   { return P_HP[lvl[IT_HEALTH]]; }
-static float hit_dmg(float d) {   /* lo que te quita un golpe, con la armadura */
-    float a = P_ARMOR[lvl[IT_ARMOR]];
+static float hit_dmg(float d, int boss) {   /* lo que te quita un golpe, con la armadura */
+    float a = P_ARMOR[lvl[IT_ARMOR]], p = boss ? 0 : P_ARMOR_PCT[lvl[IT_ARMOR]];
+    if (p > 0) d *= 1 - p;
     if (a <= 0) return d;
     return d - a < 1 ? 1 : d - a;
 }
@@ -318,8 +320,8 @@ static float frange(float lo, float hi) { return lo + (hi - lo) * frand(); }
 /* experiencia para subir: 5, 9, 13… hasta un tope, porque la que entra deja de crecer
  * hacia el min 5 (la aparición llega a su tope); sin él, las últimas tarjetas se
  * espaciaban hasta ~30 s */
-#define XP_CAP 85
-static int xp_need(void) { int n = 5 + 4 * (level - 1); return n < XP_CAP ? n : XP_CAP; }
+static float XP_STEP = 4, XP_CAP = 85;   /* no son const solo para el simulador (SIM_CURVA) */
+static int xp_need(void) { int n = 5 + (int)(XP_STEP * (level - 1)), c = (int)XP_CAP; return n < c ? n : c; }
 
 /* curva de dificultad (ideas/swarm.md): una curva continua por variable, solo según el
  * minuto (igual para todos), sin tramos ni topes. Al principio tu build crece más rápido
@@ -329,11 +331,11 @@ static int xp_need(void) { int n = 5 + 4 * (level - 1); return n < XP_CAP ? n : 
  * sube un poco, pide dos y el inicio se vuelve mucho más difícil); después
  * ln(x) = HP_A·t + HP_B·t² con t = m − 2: crece cada minuto un poco más que el anterior
  * (~x1,23 por minuto en el min 2, ~x1,45 en el min 12) */
-#define HP_A 0.207f
-#define HP_B 0.0082f
+/* no son const solo para que el simulador las cambie (SIM_CURVA) */
+static float HP_A = 0.207f, HP_B = 0.0082f;
 static float hp_curve(float m) { float t = m > 2 ? m - 2 : 0; return expf(HP_A * t + HP_B * t * t); }
 /* velocidad: +SPD_K por minuto desde el min 4, pareja y sin tope */
-#define SPD_K 0.045f
+static float SPD_K = 0.045f;
 static float en_speed(int type, float m) { return EN_SPD[type] * (1 + SPD_K * (m > 4 ? m - 4 : 0)); }
 /* el lento y el jefe resisten el empuje y el frenado (les afecta la mitad; al jefe, el
  * empuje no le afecta) */
@@ -341,11 +343,17 @@ static float resist(int type) { return type == EN_SLOW || type == EN_BOSS ? 0.5f
 /* enemigos de la cola del grupo que reaparecen delante, por segundo: una recta desde el
  * inicio, TAIL_K por minuto de partida (0,36 en el min 3, 1,2 en el 10, sin tope) */
 #define TAIL_K 0.12f
+/* matar da un respiro: el lugar de un enemigo muerto queda ocupado RESPAWN_S segundos
+ * antes de que aparezca otro (0 = al instante, como hasta ahora; solo el simulador lo
+ * cambia, SIM_REAPARECER). Sin esto, con el cupo lleno, cada muerto se repone al momento
+ * por cualquier lado, también por delante. */
+static float RESPAWN_S = 0;
+static float ghost_t[128];
+static int ghost_n;
 static float tail_acc;
 /* daño: ln(x) = DMG_A·m + DMG_B·m², sin tope (con tope, la regeneración aguantaba los
  * roces de quien arrastra al grupo): ~x1,24 en el min 4, ~x1,8 en el 10, ~x2,7 en el 15 */
-#define DMG_A 0.05f
-#define DMG_B 0.001f
+static float DMG_A = 0.05f, DMG_B = 0.001f;
 static float dmg_curve(float m) { return expf(DMG_A * m + DMG_B * m * m); }
 
 static int next_kind(void) {
@@ -405,7 +413,11 @@ static void hurt(Enemy *e, float dmg) {
     if (airborne(e)) return;
     e->hp -= dmg;
     e->flash = widget_reduce_motion() ? 0 : 0.1f;
-    if (e->hp <= 0) { e->alive = 0; drop_gem(e->x, e->y, EN_XP[e->type], e->type == EN_BOSS); }
+    if (e->hp <= 0) {
+        e->alive = 0;
+        drop_gem(e->x, e->y, EN_XP[e->type], e->type == EN_BOSS);
+        if (RESPAWN_S > 0 && e->type != EN_BOSS && !e->straight && ghost_n < 128) ghost_t[ghost_n++] = game_t + RESPAWN_S;
+    }
 }
 
 /* ------------------------------------------------------------- tarjetas */
@@ -470,7 +482,7 @@ static void begin(int attack) {
     lvl[attack] = 1;
     start_attack = attack;
     px = py = 0; hp = hp_max(); invuln = 0; game_t = 0; spawn_acc = 0; ceil_t = -1;
-    bag_n = 0; last_kind = -1;
+    bag_n = 0; last_kind = -1; ghost_n = 0;
     tr_n = tr_hits = tr_evs = 0; tr_acc = 0;
     /* ventanas (ideas/swarm.md): mismo reparto para todos, distinto en cada partida */
     t_fast = frange(90, 150); t_slow = frange(210, 270);
@@ -798,13 +810,15 @@ static void tick(float dt) {
      * 8–12 s de respiro) */
     int alive = 0;
     for (int i = 0; i < MAXE; i++) alive += en[i].alive && en[i].type != EN_BOSS && !en[i].straight;
+    for (int i = 0; i < ghost_n; i++) if (ghost_t[i] <= game_t) ghost_t[i--] = ghost_t[--ghost_n];
+    int held_slots = alive + ghost_n;   /* para el cupo: los muertos recientes todavía ocupan lugar */
     if (game_t >= calm_end) { surge_end = game_t + frange(25, 45); calm_end = surge_end + frange(8, 12); }
     float rate = 0.7f + 2.8f * (m < 4 ? m / 4 : 1);
     rate *= game_t < surge_end ? 1.3f : 0.4f;
     spawn_acc += rate * dt;
     /* 3 s antes de una formación no aparecen sueltos: llega con la pantalla más despejada */
     int quiet = !fill && next_form - game_t < 3;
-    while (spawn_acc >= 1) { spawn_acc -= 1; if (!quiet && (fill || alive < cap_visible())) { spawn(pick_type(), 0); alive++; } }
+    while (spawn_acc >= 1) { spawn_acc -= 1; if (!quiet && (fill || held_slots < cap_visible())) { spawn(pick_type(), 0); alive++; held_slots++; } }
     if (game_t >= next_boss) { spawn(EN_BOSS, 0); next_boss += frange(90, 150); }
     if (game_t >= next_form) { formation(m); next_form += frange(35, 60); }
     if (warn_t > 0) warn_t -= dt;
@@ -826,7 +840,7 @@ static void tick(float dt) {
             e->x += e->vx * dt; e->y += e->vy * dt;
             if (d > far_d && e->vx * dx + e->vy * dy < 0) { e->alive = 0; continue; }   /* ya pasó */
             if (d < EN_SIZE[e->type] / 2 + 6 && invuln <= 0 && !fill) {
-                hp -= hit_dmg(EN_DMG[e->type] * edmg);
+                hp -= hit_dmg(EN_DMG[e->type] * edmg, e->type == EN_BOSS);
                 invuln = 0.5f;
                 trace_hit(e);
                 if (hp <= 0) { game_over(); return; }
@@ -881,7 +895,7 @@ static void tick(float dt) {
                     }
                     float lx = px - e->x, ly = py - e->y;
                     if (lx * lx + ly * ly < JP_R * JP_R && invuln <= 0 && !fill) {
-                        hp -= hit_dmg(EN_DMG[e->type] * edmg);
+                        hp -= hit_dmg(EN_DMG[e->type] * edmg, e->type == EN_BOSS);
                         invuln = 0.5f;
                         trace_hit(e);
                         if (hp <= 0) { game_over(); return; }
@@ -918,7 +932,7 @@ static void tick(float dt) {
         e->x += ux * v * dt; e->y += uy * v * dt;
         float rr = EN_SIZE[e->type] / 2 + 6;
         if (d < rr && invuln <= 0 && !fill && !airborne(e)) {
-            hp -= hit_dmg(EN_DMG[e->type] * edmg);
+            hp -= hit_dmg(EN_DMG[e->type] * edmg, e->type == EN_BOSS);
             invuln = 0.5f;
             trace_hit(e);
             if (hp <= 0) { game_over(); return; }

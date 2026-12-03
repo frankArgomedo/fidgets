@@ -17,7 +17,8 @@
  * junta), SIM_TODAS (elige entre todas las mejoras, no entre las 3 que salen) y
  * SIM_LISTA (una línea «FIN duración techo ataque» por partida), SIM_CONGELAR (no toma
  * más tarjetas: la build queda como empieza), SIM_INICIOS (solo esos ataques iniciales,
- * «shot,aura») y SIM_TARJETAS (los números de las tarjetas, ver set_cards).
+ * «shot,aura»), SIM_TARJETAS (los números de las tarjetas, ver set_cards) y SIM_REAPARECER
+ * (segundos que tarda en reponerse un enemigo muerto) y SIM_CURVA (las curvas de dificultad).
  */
 #define main swarm_main
 #include "../widgets/swarm/swarm.c"
@@ -63,6 +64,9 @@ static struct {
                          * esta fracción de su alcance (0,8: casi tocándolo) */
     /* el bot que mira adelante (BOT_LOOK, ver bot_look); usa también boss_w, gem_r y mass_r */
     float l_horizon, l_safe, l_danger, l_hit, l_jump, l_gem, l_atk, l_orbit_d, l_orbit, l_tan, l_keep, l_still;
+    /* tarjetas por pesos (c_pick = 1; para buscar builds, T4): de las que salen toma la de
+     * más peso, c_<mejora> más c_owned si ya la tiene; por defecto, las reglas de pick_from */
+    float c_pick, c_owned, c_w[IT_COUNT];
 } ST = { 70, 22, 30, 3, 120, 1.2f, 60, 110, 170, 1, 2, 0, 0.8f,
          0.6f, 40, 1, 20, 300, 3, 0, 90, 0.5f, 0.5f, 0.3f, 0.2f };
 
@@ -78,7 +82,11 @@ static const Param ST_KEYS[] = {
     { "cards", &ST.cards }, { "anticip", &ST.anticip }, { "melee_reach", &ST.melee_reach },
     { "l_horizon", &ST.l_horizon }, { "l_safe", &ST.l_safe }, { "l_danger", &ST.l_danger }, { "l_hit", &ST.l_hit }, { "l_jump", &ST.l_jump },
     { "l_gem", &ST.l_gem }, { "l_atk", &ST.l_atk }, { "l_orbit_d", &ST.l_orbit_d }, { "l_orbit", &ST.l_orbit },
-    { "l_tan", &ST.l_tan }, { "l_keep", &ST.l_keep }, { "l_still", &ST.l_still }, { NULL, NULL } };
+    { "l_tan", &ST.l_tan }, { "l_keep", &ST.l_keep }, { "l_still", &ST.l_still },
+    { "c_pick", &ST.c_pick }, { "c_owned", &ST.c_owned }, { "c_shot", &ST.c_w[IT_SHOT] }, { "c_aura", &ST.c_w[IT_AURA] },
+    { "c_orbit", &ST.c_w[IT_ORBIT] }, { "c_wave", &ST.c_w[IT_WAVE] }, { "c_dmg", &ST.c_w[IT_DMG] }, { "c_rate", &ST.c_w[IT_RATE] },
+    { "c_area", &ST.c_w[IT_AREA] }, { "c_speed", &ST.c_w[IT_SPEED] }, { "c_magnet", &ST.c_w[IT_MAGNET] },
+    { "c_health", &ST.c_w[IT_HEALTH] }, { "c_armor", &ST.c_w[IT_ARMOR] }, { NULL, NULL } };
 
 /* aplica «clave=valor,…» (s se modifica) sobre la tabla; una clave desconocida corta */
 static void parse_params(char *s, const char *name, const Param *t) {
@@ -516,6 +524,7 @@ static const CardTab CARD_TABS[] = {
     { "dmg", P_DMG, NULL, 6 }, { "rate", P_RATE, NULL, 6 }, { "area", P_AREA, NULL, 6 },
     { "area_shot", P_AREA_SHOT, NULL, 6 }, { "speed", P_SPEED, NULL, 6 }, { "magnet", P_MAGNET, NULL, 6 },
     { "health", P_HP, NULL, 6 }, { "regen", P_REGEN, NULL, 6 }, { "armor", P_ARMOR, NULL, 6 },
+    { "armor_pct", P_ARMOR_PCT, NULL, 6 },
     { NULL, NULL, NULL, 0 } };
 
 static void set_cards(char *s) {
@@ -556,6 +565,14 @@ static int pick_from(const int *items, int n) {
     if (build_set) {   /* SWARM_BUILD (simular.ps1 -Build): primero las de la lista, en su orden */
         for (int it = 0; it < IT_COUNT; it++) if (lvl[it] < build_lvl[it])
             for (int i = 0; i < n; i++) if (items[i] == it) return i;
+    }
+    if (ST.c_pick > 0) {   /* por pesos (buscar builds) */
+        int bi = 0; float bw = -1e30f;
+        for (int i = 0; i < n; i++) {
+            float w = ST.c_w[items[i]] + (lvl[items[i]] ? ST.c_owned : 0);
+            if (w > bw) { bw = w; bi = i; }
+        }
+        return bi;
     }
     if ((bot_mode == BOT_KITER || bot_mode == BOT_LOOK) && card_mode == 3) {   /* al azar: sin plan */
         int i = (int)(brand() * n);
@@ -784,6 +801,11 @@ int main(int argc, char **argv) {
     }
     read_params("SIM_HUMANO", HU_KEYS);
     read_params("SIM_ESTRATEGIA", ST_KEYS);
+    {   /* SIM_CURVA = «hp_a=…,hp_b=…»: las curvas de dificultad de swarm.c (vida, daño, velocidad) */
+        static const Param CURVE_KEYS[] = { { "hp_a", &HP_A }, { "hp_b", &HP_B }, { "dmg_a", &DMG_A }, { "dmg_b", &DMG_B },
+                                            { "spd_k", &SPD_K }, { "xp_step", &XP_STEP }, { "xp_cap", &XP_CAP }, { NULL, NULL } };
+        read_params("SIM_CURVA", CURVE_KEYS);
+    }
     {   /* SIM_SALTADOR_VIDA (vida relativa del saltador, p.ej. 0.70) y SIM_PASIVAS (ver pick_card) */
         static char v[128];
         if (GetEnvironmentVariableA("SIM_SALTADOR_VIDA", v, sizeof v) > 0) {
@@ -813,6 +835,7 @@ int main(int argc, char **argv) {
         }
         all_opts = GetEnvironmentVariableA("SIM_TODAS", NULL, 0) > 0;
         freeze = GetEnvironmentVariableA("SIM_CONGELAR", NULL, 0) > 0;
+        if (GetEnvironmentVariableA("SIM_REAPARECER", v, sizeof v) > 0) RESPAWN_S = (float)atof(v);   /* s (ver swarm.c) */
         {
             static char t[2048];
             DWORD n = GetEnvironmentVariableA("SIM_TARJETAS", t, sizeof t);
