@@ -1314,13 +1314,100 @@ búsquedas usaron tus tarjetas fijas, y el estudio sugiere una sola build domina
 
 | # | Paso | Estado |
 |---|---|---|
-| T1 | Ficha por tarjeta: qué problema resuelve, para qué estilo, con qué se combina, cómo sube por nivel (la propongo; decides tú) | falta |
+| T1 | Ficha por tarjeta: qué problema resuelve, para qué estilo, con qué se combina, cómo sube por nivel (la propongo; decides tú) | hecho (ver «Decidido» abajo) |
 | T2 | Medir cuánto vale cada nivel de cada tarjeta actual (punto de partida) | falta |
 | T3 | Tarjetas ajustables desde el simulador sin recompilar (sus números como perillas) | falta |
 | T4 | Ajustar hasta pasar los criterios del punto 6, con la búsqueda de builds (preferencias de tarjetas como parámetros de `buscar_estrategia.py`) | falta |
 | T5 | Recalibrar la curva de experiencia (techo a los ~9 min) | falta |
 | T6 | Llevarlo al juego y que lo juegues (lo que ningún bot reemplaza: si se siente bien) | falta |
 | T7 | Rehacer los bots con las tarjetas nuevas: volver a buscar el techo y el «tú» (sus pesos se ajustaron con las tarjetas de hoy; el «tú» con tus trazas nuevas) y repetir las pruebas del paso 5 | falta |
+
+#### T1: fichas de las tarjetas (propuesta del 2026-12-03, falta que decidas)
+Los números son de partida: los fija T4 con el simulador. Lo que se decide aquí es qué
+hace cada tarjeta, contra qué y para quién.
+
+**Los problemas que pone la partida** (cada tarjeta debería resolver alguno):
+- **Relleno:** muchos básicos que llegan de todos lados.
+- **Rápido:** 75 px/s, poca vida; no se le escapa sin velocidad.
+- **Lento:** mucha vida, tapa el camino.
+- **Jefes:** el embestidor (esquivar y daño a uno) y el saltador (salir del círculo).
+- **Cerco y formaciones:** anillo, estampida, muro; se resuelven moviéndote o abriendo
+  paso.
+- **Desgaste:** roces que suman, sobre todo al arrastrar al grupo.
+- **Tarde:** la vida de los enemigos crece sin tope; pide daño.
+
+**Tres estilos** (los que la búsqueda de builds debería encontrar, cada uno con su
+build buena):
+- **Corredor:** arrastra al grupo y gira alrededor (como juegas tú). Velocidad, disparo,
+  onda u órbita.
+- **Tanque:** se queda y deja que lleguen. Aura, órbita, vida, armadura, alcance.
+- **Cazador:** va por lo duro (jefes, lentos) y mata rápido. Disparo, daño, cadencia.
+
+**Ataques**
+
+| Tarjeta | Resuelve | Estilo | Combina con | Flojo contra | Cambio propuesto |
+|---|---|---|---|---|---|
+| **Disparo** | lo lejano y lo duro de a uno (lento, jefe, el rápido que viene) | corredor, cazador | cadencia, daño | el cerco (mata de a uno) | ninguno de fondo; con la cadencia ligada a él, gana quien lo elige |
+| **Aura** | lo que se te pega (relleno, rápidos) | tanque | alcance, vida, armadura | lo lejano, el jefe | frenar desde el nv 3 (no solo el 5): otra salida del cerco además de la onda |
+| **Órbita** | el anillo intermedio: lo que entra a 30–40 px, sobre todo rápidos; protege mientras corres | corredor, tanque | alcance (radio), cadencia (giro) | lo duro | **inicio más fuerte** (hoy −32 %): nv 1 con 2 bolas; nv 5 con 4 |
+| **Onda** | el cerco y las formaciones: abre paso | todos | alcance, cadencia | lo duro (poco daño) | que sea control y no daño (menos daño, más empuje), y que no sea la única salida (aura y velocidad también lo son) |
+
+**Pasivas**
+
+| Tarjeta | Resuelve | Estilo | Aplica a | Cambio propuesto |
+|---|---|---|---|---|
+| **Daño** | lo duro: jefe, lento, la vida tardía | cazador | todos los ataques | queda igual |
+| **Cadencia** | lo mucho y blando (más golpes) | cazador, corredor | ~~disparo, onda, giro de la órbita~~ todo (ver «Decidido») | ~~ya no al aura~~ |
+| **Alcance** | cubrir espacio | tanque | ~~aura, órbita, onda~~ todo (ver «Decidido») | ~~ya no al disparo~~; en el disparo, que se note |
+| **Velocidad** | el rápido y escapar | corredor | tu movimiento | las primeras subidas pesan más (pasar al rápido es lo que cuenta) |
+| **Vida** | golpes grandes (jefes) y aguantar tarde | todos, más el tanque | tú | **partirla**: solo máximo (+25, y cura eso al tomarla) y una regeneración chica; ya no resuelve todo |
+| **Armadura** (nueva) | el desgaste: muchos roces chicos | tanque, corredor que arrastra | tú | −2 de daño por golpe por nivel (mínimo 1). Fuerte al principio y contra rápidos; pierde valor con la curva de daño. Ícono: escudo |
+| **Imán** | nada (las gemas no vencen: solo ahorra caminar; por eso es trampa) | — | — | **quitarlo** (el radio base sube, p.ej. a 28 px) o rehacerlo como tarjeta de economía (ver abajo) |
+
+**El imán: dos caminos.**
+- **Quitarlo (lo que recomiendo):** quedan 10 tarjetas (4 ataques y 6 pasivas, como
+  hoy) y la economía de experiencia la fija T5 para todos.
+- **Rehacerlo como «Codicia» / «Greed»:** +X % de experiencia y algo de radio.
+  Invertir pronto para armarte antes, inútil al llegar al techo: sería situacional por
+  el momento. El riesgo es que se vuelva imprescindible al principio. Serían 11
+  tarjetas.
+
+**Reglas comunes:**
+- **No sale lo que no te sirve:** una tarjeta que no hace nada con lo que tienes no se
+  ofrece (alcance sin ataques de área). Una tarjeta sin efecto es una trampa.
+- **Cupos:** 3 ataques y 4 pasivas, como hoy; con 6–7 pasivas siempre quedan 2–3 fuera.
+- **Por nivel:** el nivel 5 de cada ataque cambia cómo se juega (ya es así). Si las
+  primeras subidas de las pasivas pesan más (p.ej. daño +15, +12, +10, +8, +5) se
+  decide con lo que mida T2.
+- **Nombres:** «Armadura» / «Armor» y «Codicia» / «Greed» caben en 10 caracteres.
+
+**Decidido (2026-12-03):**
+1. **Imán: se quita.** Quedan 10 tarjetas: 4 ataques y 6 pasivas (daño, cadencia,
+   alcance, velocidad, vida, armadura). El radio base para recoger gemas sube (~28 px;
+   lo fija T5 con la experiencia).
+2. **Vida y armadura:** sí, como arriba.
+3. **Cadencia y alcance atados a ataques: no convence.** El jugador no tiene cómo
+   enterarse: la tarjeta solo muestra nombre, ícono y nivel, y que la cadencia no
+   afecte al aura no se ve en ningún lado (rompe «Claro»). Tampoco sirve «el alcance
+   solo agranda lo redondo»: sigue siendo una excepción que hay que adivinar.
+   **Decidido: las dos aplican a todos los ataques, como hoy**, con una
+   regla de una línea cada una: cadencia = todo se repite más seguido; alcance = todo
+   se ve más grande. En el disparo, el alcance agranda el proyectil de forma que se
+   note (hoy +10 % por nivel, casi invisible; p.ej. +20 %: el doble al nv 5, y un
+   proyectil más grande acierta más y roza a dos enemigos). Lo situacional sale de lo
+   que se ve: un aura más grande cambia más que una bala más grande, y eso se nota
+   jugando. Descartado rehacer el alcance: el problema era la regla escondida, no la
+   tarjeta. **El nombre queda pendiente para T6**: «alcance» hace pensar en llegar
+   más lejos, no en agrandar, y ninguna alternativa convenció («Tamaño» se lee como el
+   del jugador; tampoco «Área», «Más grande», «Expansión», «Amplitud», «Magnitud» ni
+   «Radio»). Se elige en T6 viendo la tarjeta y el efecto en el juego (fotos en los
+   dos idiomas). Mientras tanto se llama «área»; el ícono (cuatro flechas hacia
+   afuera) no cambia. En el
+   código sigue `IT_AREA` / `area` hasta T6.
+4. **Ataques:** sí: órbita más fuerte al inicio, aura frena desde el nv 3, onda como
+   control.
+5. **«No sale lo que no te sirve»:** sí. Con el alcance aplicando a todo, hoy ninguna
+   tarjeta cae en esto; queda como regla para las que vengan.
 
 ### Dónde estamos en el plan (2026-12-03)
 | # | Paso | Estado |
