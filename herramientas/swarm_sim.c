@@ -15,7 +15,9 @@
  * SIM_SALTADOR_VIDA (vida relativa del saltador; en el juego 0.85), SIM_PASIVAS (las 4
  * pasivas que prefiere el bot, «speed,health,rate,dmg»), SIM_ATAQUES (los ataques que
  * junta), SIM_TODAS (elige entre todas las mejoras, no entre las 3 que salen) y
- * SIM_LISTA (una línea «FIN duración techo» por partida).
+ * SIM_LISTA (una línea «FIN duración techo ataque» por partida), SIM_CONGELAR (no toma
+ * más tarjetas: la build queda como empieza) y SIM_INICIOS (solo esos ataques iniciales,
+ * «shot,aura»).
  */
 #define main swarm_main
 #include "../widgets/swarm/swarm.c"
@@ -496,6 +498,9 @@ static int atk_ok = ~(1 << IT_ORBIT), atk_set;
 /* SIM_TODAS = 1: el bot elige entre todas las mejoras posibles, no entre las 3 que salen
  * (cuánto pesa la suerte de las tarjetas para quien tiene un plan) */
 static int all_opts;
+/* SIM_CONGELAR = 1: al subir de nivel no toma tarjetas (con SWARM_START y SWARM_BUILD
+ * mide cuánto aguanta esa build tal cual); SIM_INICIOS: ataques iniciales que juega */
+static int freeze, start_ok = (1 << N_ATTACKS) - 1;
 
 /* elige entre items[0..n): el índice */
 static int pick_from(const int *items, int n) {
@@ -586,7 +591,10 @@ static Run play(int attack) {
     float born[MAXE] = { 0 };
     bot_reset();
     while (state != RESULT && game_t < MAX_T) {
-        if (state == CARDS) { choose(pick_card()); continue; }
+        if (state == CARDS) {
+            if (freeze) { pending = 0; state = PLAY; } else choose(pick_card());
+            continue;
+        }
         bot_step();
         float hp0 = hp; int boss[BK_COUNT] = { 0 }, touch = -1;
         for (int i = 0; i < MAXE; i++) if (en[i].alive && en[i].type == EN_BOSS) {
@@ -761,6 +769,16 @@ int main(int argc, char **argv) {
             atk_set = 1;
         }
         all_opts = GetEnvironmentVariableA("SIM_TODAS", NULL, 0) > 0;
+        freeze = GetEnvironmentVariableA("SIM_CONGELAR", NULL, 0) > 0;
+        if (GetEnvironmentVariableA("SIM_INICIOS", v, sizeof v) > 0 && v[sizeof v - 1] == 0) {
+            start_ok = 0;
+            for (char *t = strtok(v, ","); t; t = strtok(NULL, ",")) {
+                int found = -1;
+                for (int i = 0; i < N_ATTACKS; i++) if (!strcmp(t, ITEM_ID[i])) found = i;
+                if (found < 0) { fprintf(stderr, "SIM_INICIOS: no conozco «%s»\n", t); exit(1); }
+                start_ok |= 1 << found;
+            }
+        }
     }
     if (argc > 3 && atoi(argv[3]) > 0) HU.period = (float)atoi(argv[3]);
     REACT = (int)(HU.period * FPS_MOVE / 1000.0f + 0.5f);
@@ -816,6 +834,7 @@ int main(int argc, char **argv) {
                                            "que arrastra al grupo (build de velocidad y vida)",
                                            "que mira adelante (pesos l_*, tarjetas como el que arrastra)" };
     static float all_end[4 * 1000], all_cap[4 * 1000];
+    static int all_atk[4 * 1000];
     for (bot_mode = 0; bot_mode < BOT_COUNT; bot_mode++) {
         if (only && only != bot_mode + 1) continue;
         int na = 0, g;
@@ -823,12 +842,13 @@ int main(int argc, char **argv) {
         printf("%-8s %6s %6s %6s %6s %6s | %6s %6s %6s %6s %6s\n", "inicio", "p10", "p25", "mediana", "p75", "p90",
                "niv2", "niv5", "niv15", "techo", "niv.fin");
         for (int a = 0; a < N_ATTACKS; a++) {
+            if (!(start_ok >> a & 1)) continue;
             static float end[1000], t2[1000], t5[1000], t15[1000], tc[1000], lv[1000], after[1000];
             for (int i = 0; i < n; i++) {
                 Run r = play(a);
                 end[i] = r.end; t2[i] = r.t2; t5[i] = r.t5; t15[i] = r.t15; tc[i] = r.tcap; lv[i] = (float)r.level;
                 after[i] = r.tcap >= 0 && r.end < MAX_T ? r.end - r.tcap : -1;   /* cuánto dura tras el techo */
-                all_cap[na] = r.tcap;
+                all_cap[na] = r.tcap; all_atk[na] = a;
                 all_end[na++] = r.end;
             }
             char b[5][8], m2[8], m5[8], m15[8], mc[8], ma[8];
@@ -851,7 +871,7 @@ int main(int argc, char **argv) {
                pct(all_end, na, 0.25f, &g), pct(all_end, na, 0.5f, &g), pct(all_end, na, 0.75f, &g), pct(all_end, na, 0.9f, &g),
                na ? sum / na : 0);
         if (GetEnvironmentVariableA("SIM_LISTA", NULL, 0) > 0)   /* cada partida (pruebas_bots.py junta varios procesos) */
-            for (int i = 0; i < na; i++) printf("FIN %.1f %.1f\n", all_end[i], all_cap[i]);
+            for (int i = 0; i < na; i++) printf("FIN %.1f %.1f %d\n", all_end[i], all_cap[i], all_atk[i]);
         static const char *const KN[BK_COUNT] = { "embestida", "salto" };
         int deaths = 0;
         for (int k = 0; k <= BK_COUNT; k++) deaths += kill_by[k];

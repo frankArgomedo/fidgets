@@ -1315,7 +1315,7 @@ búsquedas usaron tus tarjetas fijas, y el estudio sugiere una sola build domina
 | # | Paso | Estado |
 |---|---|---|
 | T1 | Ficha por tarjeta: qué problema resuelve, para qué estilo, con qué se combina, cómo sube por nivel (la propongo; decides tú) | hecho (ver «Decidido» abajo) |
-| T2 | Medir cuánto vale cada nivel de cada tarjeta actual (punto de partida) | falta |
+| T2 | Medir cuánto vale cada nivel de cada tarjeta actual (punto de partida) | hecho (ver «T2» abajo) |
 | T3 | Tarjetas ajustables desde el simulador sin recompilar (sus números como perillas) | falta |
 | T4 | Ajustar hasta pasar los criterios del punto 6, con la búsqueda de builds (preferencias de tarjetas como parámetros de `buscar_estrategia.py`) | falta |
 | T5 | Recalibrar la curva de experiencia (techo a los ~9 min) | falta |
@@ -1408,6 +1408,63 @@ build buena):
    control.
 5. **«No sale lo que no te sirve»:** sí. Con el alcance aplicando a todo, hoy ninguna
    tarjeta cae en esto; queda como regla para las que vengan.
+
+#### T2: cuánto vale cada nivel de las tarjetas de hoy (2026-12-03)
+`herramientas\valor_niveles.py`. Empieza en un minuto con una build de referencia
+**congelada** (`SIM_CONGELAR`: no toma más tarjetas) y cambia el nivel de una sola
+tarjeta (0 = sin ella, con el cupo vacío); mide cuánto dura desde ese minuto. Órbita y
+área entran en lugar de aura y daño. Mismas semillas en todas las casillas, 336
+partidas por casilla, promedios. Con la build completa, congelada o libre da lo mismo
+(4:25 y 4:25): la perilla no sesga.
+
+- **Min 3** (~12 niveles: disparo 2, aura 1, onda 2, velocidad 2, vida 2, cadencia 1,
+  daño 1): techo 2:20, «tú» 2:29, típico 1:57.
+- **Min 8** (build completa: disparo, aura, onda, velocidad, vida, cadencia y daño al
+  5): techo 6:47, «tú» 4:25, típico 3:06.
+
+De nivel 0 a 5 (lo demás igual):
+
+| | Min 3: techo | «tú» | típico | Min 8: techo | «tú» | típico |
+|---|---|---|---|---|---|---|
+| Disparo | 2:17 → 2:31 (nv 4) → **3:53** | 2:19 → 2:39 → **3:51** | 1:38 → 2:04 → **3:11** | 5:59 → 6:30 → 6:47 | 3:23 → 3:39 → **4:25** | 2:10 → 2:28 → **3:06** |
+| Aura | 2:16 → 2:33 → **3:11** | 2:22 → 2:36 → 2:55 | 1:45 → 2:07 → 2:20 | 4:53 → 5:09 → **6:47** | 3:26 → 3:41 → **4:25** | 2:22 → 2:36 → **3:06** |
+| Onda | **2:33** → 2:46 → 3:19 (nv 1: 2:18) | **2:59** → 2:44 → 3:17 (nv 1: 2:37) | **2:10** → 2:13 → 2:37 (nv 1: 1:59) | 5:42 → 6:33 → 6:47 | 3:32 → 4:07 → 4:25 | 2:03 → 2:43 → 3:06 |
+| Órbita (por aura) | 2:16 → 2:41 → 3:14 | 2:22 → 2:40 → 3:00 | 1:45 → 2:04 → 2:15 | 4:53 → 5:08 → 5:05 | 3:26 → 3:50 → 3:56 | 2:22 → 2:44 → 2:51 |
+| Velocidad | 1:52 → 3:20 → **4:58** | 1:57 → 3:05 → 3:34 | 1:38 → 2:12 → 2:20 | **3:08** → 4:51 → **6:47** | 3:01 → 3:53 → 4:25 | 2:32 → 2:49 → 3:06 |
+| Vida | **1:49** → 2:51 → 3:12 | **1:49** → 3:02 → 3:21 | **1:22** → 2:22 → 2:37 | **2:31** → 5:46 → 6:47 | **2:00** → 3:50 → 4:25 | **1:25** → 2:43 → 3:06 |
+| Cadencia | 2:16 → 2:36 → 3:08 | 2:27 → 2:42 → 3:00 | 1:56 → 2:09 → 2:21 | 5:48 → 6:29 → 6:47 | 3:19 → 3:53 → 4:25 | 2:03 → 2:39 → 3:06 |
+| Daño | 2:20 → 2:29 → 2:35 | 2:29 → 2:31 → 2:40 | 1:55 → 2:02 → 2:06 | **6:45** → 6:53 → 6:47 | 3:43 → 4:08 → 4:25 | 2:21 → 2:55 → 3:06 |
+| Área (por daño) | 2:20 → 2:27 → 2:35 | 2:29 → 2:33 → 2:30 | 1:55 → 1:59 → 2:01 | 6:45 → 6:36 → 6:25 | 3:43 → 4:01 → 4:03 | 2:21 → 2:52 → 3:00 |
+
+(nv 0 → nv 4 → nv 5; la tabla completa, nivel por nivel, la escribe la herramienta.)
+
+Lo que dice, para T4:
+1. **Los ataques suben al revés:** los niveles 1–4 casi no cambian nada y todo el
+   valor está en el 5 (disparo con el «tú» al min 3: 2:39 en el nv 4, 3:51 en el 5;
+   aura con el techo al min 8: 5:09 → 6:47, por el frenado). Va contra «las
+   recompensas van al principio»: hay que repartir el salto entre los niveles.
+2. **Vida gana en todo momento y con todos**, casi en línea recta (~+50 s por nivel al
+   techo tarde). Confirma partirla en vida y armadura.
+3. **Velocidad depende del estilo:** enorme para el techo (sin ella 3:08 frente a 6:47;
+   el paso del nv 4 al 5 vale 2 min, el umbral para seguir escapando del rápido cuando
+   acelera), media para el «tú», poca para el típico. Situacional como se busca; el
+   umbral en un solo nivel es lo que hay que suavizar.
+4. **Daño casi no vale:** al principio casi nada (+11 a +15 s de 0 a 5) y al techo
+   tarde tampoco (sin daño, igual). Tarde ayuda al «tú» y al típico (+42 y +45 s). Le
+   falta su problema (jefes, lentos).
+5. **Área ≈ daño** (en lugar de daño): al principio nada; tarde ayuda al «tú» y al
+   típico y un poco en contra al techo. Hoy no tiene papel propio.
+6. **La onda al principio estorba:** en los niveles 1–2 se dura menos que sin ella (el
+   «tú»: sin onda 2:59, con nv 1 2:37), con los tres bots. Algo de su empuje juega en
+   contra (¿desordena el grupo que el bot arrastra?, ¿empuja gemas fuera de alcance?).
+   Ver antes de rehacerla como control.
+7. **Órbita en lugar de aura:** parecida hasta el nv 4; sin el salto del nv 5 queda
+   debajo tarde (techo 5:05 frente a 6:47).
+8. **Corrección al «Estudio de las tarjetas»:** en los bloques que empiezan en el min 8
+   con build fija (D y F, y `min8_*` de `pruebas_bots.py`), las partidas que empezaban
+   con un ataque fuera de la build lo tenían en nv 1 y perdían uno de la build (1 de
+   cada 4 partidas). El orden de las pasivas no debería cambiar, pero los números están
+   algo corridos. `SIM_INICIOS` (ataques iniciales que juega) lo evita; aquí se usa.
 
 ### Dónde estamos en el plan (2026-12-03)
 | # | Paso | Estado |
