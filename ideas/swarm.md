@@ -1316,7 +1316,7 @@ búsquedas usaron tus tarjetas fijas, y el estudio sugiere una sola build domina
 |---|---|---|
 | T1 | Ficha por tarjeta: qué problema resuelve, para qué estilo, con qué se combina, cómo sube por nivel (la propongo; decides tú) | hecho (ver «Decidido» abajo) |
 | T2 | Medir cuánto vale cada nivel de cada tarjeta actual (punto de partida) | hecho (ver «T2» abajo) |
-| T3 | Tarjetas ajustables desde el simulador sin recompilar (sus números como perillas) | falta |
+| T3 | Tarjetas ajustables desde el simulador sin recompilar (sus números como perillas) | hecho (ver «T3» abajo) |
 | T4 | Ajustar hasta pasar los criterios del punto 6, con la búsqueda de builds (preferencias de tarjetas como parámetros de `buscar_estrategia.py`) | falta |
 | T5 | Recalibrar la curva de experiencia (techo a los ~9 min) | falta |
 | T6 | Llevarlo al juego y que lo juegues (lo que ningún bot reemplaza: si se siente bien) | falta |
@@ -1466,6 +1466,31 @@ Lo que dice, para T4:
    cada 4 partidas). El orden de las pasivas no debería cambiar, pero los números están
    algo corridos. `SIM_INICIOS` (ataques iniciales que juega) lo evita; aquí se usa.
 
+#### T3: las tarjetas como perillas (2026-12-03)
+- En `swarm.c` los números de las tarjetas son tablas: los ataques por nivel (más
+  `SHOT_PIERCE` y `AURA_SLOW`, que antes estaban escritos en el código) y las pasivas
+  con 6 valores, desde «sin ella» (`P_DMG`, `P_RATE`, `P_AREA`, `P_AREA_SHOT`,
+  `P_SPEED`, `P_MAGNET`, `P_HP`, `P_REGEN`, `P_ARMOR`). Así una pasiva puede subir
+  distinto en cada nivel (p.ej. que las primeras pesen más).
+- **Armadura** ya existe en el código (`IT_ARMOR`, «Armadura» / «Armor», ícono de
+  escudo): resta a cada golpe (mínimo 1). En el juego está apagada (`ITEM_OFF`) y vale
+  0 hasta T6. Vida cura al tomarla lo que suma su tabla (antes, 20 fijo).
+- **`SIM_TARJETAS`** en el simulador: «tabla=v,v,…;tabla=…» cambia cualquier tabla sin
+  recompilar, y «off=magnet,area» / «on=armor» saca o agrega tarjetas al mazo. Ejemplo:
+  «on=armor;off=magnet;armor=0,2,4,6,8,10». `SWARM_BUILD` puede poner una tarjeta
+  apagada (para medirla).
+- Con los valores por defecto nada cambia: el simulador viejo y el nuevo dan la misma
+  salida byte a byte en cuatro pruebas (los cuatro bots, el bot 4 desde el min 0, la
+  build completa desde el min 8, y órbita, área e imán desde el min 4). El widget
+  compila (67 KB) y el llenado pasa. La partida guardada cambió de formato
+  (`SAVE_VERSION` 3): una guardada antes se descarta (no había ninguna).
+
+**Abierto para T4: ¿qué tarjetas quedan?** Lo fijo es elegir entre 3; el mazo no.
+T2 dice que hoy área y daño no tienen papel propio. En T4 se prueba darles uno y, si no
+se lo ganan (criterios del punto 6), quitarlos. El costo de quitar: sin imán ni área
+quedan 5 pasivas para 4 cupos y cada partida deja fuera solo una (elegir pesa menos).
+También se puede probar agregar.
+
 ### Dónde estamos en el plan (2026-12-03)
 | # | Paso | Estado |
 |---|---|---|
@@ -1482,7 +1507,8 @@ Lo que dice, para T4:
 **Para no olvidar** (además de las tablas):
 - El widget no cambió de comportamiento desde el 2026-12-02: todo lo de los pasos 1–5
   es del simulador. Lo único tocado en `swarm.c`: `BK_HP` dejó de ser `const` para que
-  el simulador cambie la vida del saltador.
+  el simulador cambie la vida del saltador, y (T3) las tarjetas pasaron a tablas, con
+  la armadura apagada; se juega igual.
 - Herramientas nuevas: `buscar_estrategia.py` (techo y «tú»), `niveles.py`,
   `pruebas_bots.py`, `estudio_tarjetas.py`, `ver_bot.ps1`. Los bots (techo, «tú»,
   típico, perfecto) están definidos en `pruebas_bots.py`.

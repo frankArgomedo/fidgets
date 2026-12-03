@@ -16,8 +16,8 @@
  * pasivas que prefiere el bot, «speed,health,rate,dmg»), SIM_ATAQUES (los ataques que
  * junta), SIM_TODAS (elige entre todas las mejoras, no entre las 3 que salen) y
  * SIM_LISTA (una línea «FIN duración techo ataque» por partida), SIM_CONGELAR (no toma
- * más tarjetas: la build queda como empieza) y SIM_INICIOS (solo esos ataques iniciales,
- * «shot,aura»).
+ * más tarjetas: la build queda como empieza), SIM_INICIOS (solo esos ataques iniciales,
+ * «shot,aura») y SIM_TARJETAS (los números de las tarjetas, ver set_cards).
  */
 #define main swarm_main
 #include "../widgets/swarm/swarm.c"
@@ -502,6 +502,49 @@ static int all_opts;
  * mide cuánto aguanta esa build tal cual); SIM_INICIOS: ataques iniciales que juega */
 static int freeze, start_ok = (1 << N_ATTACKS) - 1;
 
+/* SIM_TARJETAS = «tabla=v,v,v…;tabla=…»: cambia los números de las tarjetas sin
+ * recompilar (las tablas de swarm.c: ataques con 5 valores, uno por nivel; pasivas con
+ * 6, desde «sin ella»). Además «off=magnet,area» (no salen) y «on=armor» (salen).
+ * Ejemplo: «aura_slow=0,0,0.2,0.25,0.3;armor=0,1,2,3,4,5;off=magnet;on=armor». */
+typedef struct { const char *name; float *f; int *i; int n; } CardTab;
+static const CardTab CARD_TABS[] = {
+    { "shot_n", NULL, SHOT_N, 5 }, { "shot_dmg", SHOT_DMG, NULL, 5 }, { "shot_cd", SHOT_CD, NULL, 5 },
+    { "shot_pierce", NULL, SHOT_PIERCE, 5 }, { "aura_r", AURA_R, NULL, 5 }, { "aura_dmg", AURA_DMG, NULL, 5 },
+    { "aura_slow", AURA_SLOW, NULL, 5 }, { "orb_n", NULL, ORB_N, 5 }, { "orb_r", ORB_R, NULL, 5 },
+    { "orb_t", ORB_T, NULL, 5 }, { "orb_dmg", ORB_DMG, NULL, 5 }, { "wave_cd", WAVE_CD, NULL, 5 },
+    { "wave_r", WAVE_R, NULL, 5 }, { "wave_dmg", WAVE_DMG, NULL, 5 }, { "wave_push", WAVE_PUSH, NULL, 5 },
+    { "dmg", P_DMG, NULL, 6 }, { "rate", P_RATE, NULL, 6 }, { "area", P_AREA, NULL, 6 },
+    { "area_shot", P_AREA_SHOT, NULL, 6 }, { "speed", P_SPEED, NULL, 6 }, { "magnet", P_MAGNET, NULL, 6 },
+    { "health", P_HP, NULL, 6 }, { "regen", P_REGEN, NULL, 6 }, { "armor", P_ARMOR, NULL, 6 },
+    { NULL, NULL, NULL, 0 } };
+
+static void set_cards(char *s) {
+    for (char *part = strtok(s, ";"); part; part = strtok(NULL, ";")) {
+        char *eq = strchr(part, '=');
+        if (!eq) { fprintf(stderr, "SIM_TARJETAS: falta «=» en «%s»\n", part); exit(1); }
+        *eq = 0;
+        char *vals = eq + 1, *ctx;
+        if (!strcmp(part, "off") || !strcmp(part, "on")) {
+            for (char *t = strtok_s(vals, ",", &ctx); t; t = strtok_s(NULL, ",", &ctx)) {
+                int found = -1;
+                for (int i = 0; i < IT_COUNT; i++) if (!strcmp(t, ITEM_ID[i])) found = i;
+                if (found < 0) { fprintf(stderr, "SIM_TARJETAS: no conozco «%s»\n", t); exit(1); }
+                ITEM_OFF[found] = part[1] == 'f';
+            }
+            continue;
+        }
+        const CardTab *tab = NULL;
+        for (const CardTab *c = CARD_TABS; c->name; c++) if (!strcmp(part, c->name)) tab = c;
+        if (!tab) { fprintf(stderr, "SIM_TARJETAS: no conozco la tabla «%s»\n", part); exit(1); }
+        int n = 0;
+        for (char *t = strtok_s(vals, ",", &ctx); t; t = strtok_s(NULL, ",", &ctx), n++) {
+            if (n >= tab->n) break;
+            if (tab->f) tab->f[n] = (float)atof(t); else tab->i[n] = atoi(t);
+        }
+        if (n != tab->n) { fprintf(stderr, "SIM_TARJETAS: «%s» lleva %d valores\n", tab->name, tab->n); exit(1); }
+    }
+}
+
 /* elige entre items[0..n): el índice */
 static int pick_from(const int *items, int n) {
     /* como tus partidas: tres ataques (sin órbita) y al máximo; de pasivas velocidad,
@@ -538,7 +581,7 @@ static int pick_card(void) {
     int cand[IT_COUNT], nc = 0;   /* lo mismo que deal_cards puede ofrecer */
     int atk = owned(0, N_ATTACKS), pas = owned(N_ATTACKS, IT_COUNT);
     for (int i = 0; i < IT_COUNT; i++) {
-        if (lvl[i] >= MAX_LEVEL || build_avoid[i]) continue;
+        if (lvl[i] >= MAX_LEVEL || build_avoid[i] || ITEM_OFF[i]) continue;
         if (!lvl[i] && (i < N_ATTACKS ? atk >= MAX_ATTACKS : pas >= MAX_PASSIVES)) continue;
         cand[nc++] = i;
     }
@@ -770,6 +813,12 @@ int main(int argc, char **argv) {
         }
         all_opts = GetEnvironmentVariableA("SIM_TODAS", NULL, 0) > 0;
         freeze = GetEnvironmentVariableA("SIM_CONGELAR", NULL, 0) > 0;
+        {
+            static char t[2048];
+            DWORD n = GetEnvironmentVariableA("SIM_TARJETAS", t, sizeof t);
+            if (n >= sizeof t) { fprintf(stderr, "SIM_TARJETAS: demasiado largo\n"); exit(1); }
+            if (n > 0) set_cards(t);
+        }
         if (GetEnvironmentVariableA("SIM_INICIOS", v, sizeof v) > 0 && v[sizeof v - 1] == 0) {
             start_ok = 0;
             for (char *t = strtok(v, ","); t; t = strtok(NULL, ",")) {

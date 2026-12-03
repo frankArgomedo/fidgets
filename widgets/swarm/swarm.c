@@ -86,7 +86,7 @@
 #define COL_ATTACK RGBA(140, 190, 255, 235)
 
 enum { T_NONE, T_TITLE, T_BEST, T_NO_RECORD, T_NEW_RECORD, T_PICK, T_CLICK_PICK,
-       T_SHOT, T_AURA, T_ORBIT, T_WAVE, T_DMG, T_RATE, T_AREA, T_SPEED, T_MAGNET, T_HEALTH,
+       T_SHOT, T_AURA, T_ORBIT, T_WAVE, T_DMG, T_RATE, T_AREA, T_SPEED, T_MAGNET, T_HEALTH, T_ARMOR,
        T_CLEAR, T_CLEAR_YES, T_NEW_GAME, T_SURE, T_H_MOVE, T_H_PICK, T_H_PAUSE, T_H_RESUME, T_COUNT };
 static const wchar_t *const TXT_ES[T_COUNT] = {
     [T_TITLE] = L"Enjambre",
@@ -97,7 +97,7 @@ static const wchar_t *const TXT_ES[T_COUNT] = {
     [T_CLICK_PICK] = L"clic: elige tu ataque",
     [T_SHOT] = L"Disparo", [T_AURA] = L"Aura", [T_ORBIT] = L"Órbita", [T_WAVE] = L"Onda",
     [T_DMG] = L"Daño", [T_RATE] = L"Cadencia", [T_AREA] = L"Alcance", [T_SPEED] = L"Velocidad",
-    [T_MAGNET] = L"Imán", [T_HEALTH] = L"Vida",
+    [T_MAGNET] = L"Imán", [T_HEALTH] = L"Vida", [T_ARMOR] = L"Armadura",
     [T_CLEAR] = L"Borrar récord", [T_CLEAR_YES] = L"Sí, borrarlo",
     [T_NEW_GAME] = L"nueva partida", [T_SURE] = L"¿seguro? clic otra vez",
     [T_H_MOVE] = L"WASD o flechas · moverte",
@@ -113,7 +113,7 @@ static const wchar_t *const TXT_EN[T_COUNT] = {
     [T_CLICK_PICK] = L"click: pick your attack",
     [T_SHOT] = L"Shot", [T_AURA] = L"Aura", [T_ORBIT] = L"Orbit", [T_WAVE] = L"Wave",
     [T_DMG] = L"Damage", [T_RATE] = L"Fire rate", [T_AREA] = L"Area", [T_SPEED] = L"Speed",
-    [T_MAGNET] = L"Magnet", [T_HEALTH] = L"Health",
+    [T_MAGNET] = L"Magnet", [T_HEALTH] = L"Health", [T_ARMOR] = L"Armor",
     [T_CLEAR] = L"Clear record", [T_CLEAR_YES] = L"Yes, clear it",
     [T_NEW_GAME] = L"new game", [T_SURE] = L"sure? click again",
     [T_H_MOVE] = L"WASD or arrows · move",
@@ -123,34 +123,66 @@ static const wchar_t *const TXT_EN[T_COUNT] = {
 };
 
 /* ------------------------------------------------------------ mejoras */
-enum { IT_SHOT, IT_AURA, IT_ORBIT, IT_WAVE, IT_DMG, IT_RATE, IT_AREA, IT_SPEED, IT_MAGNET, IT_HEALTH, IT_COUNT };
+enum { IT_SHOT, IT_AURA, IT_ORBIT, IT_WAVE, IT_DMG, IT_RATE, IT_AREA, IT_SPEED, IT_MAGNET, IT_HEALTH, IT_ARMOR, IT_COUNT };
 #define N_ATTACKS 4
 #define MAX_ATTACKS 3
 #define MAX_PASSIVES 4
 #define MAX_LEVEL 5
 static int lvl[IT_COUNT];
 
-/* por nivel (índice 0 = nivel 1) */
-static const int   SHOT_N[5]   = { 1, 2, 2, 2, 3 };
-static const float SHOT_DMG[5] = { 10, 10, 15, 15, 15 };
-static const float SHOT_CD[5]  = { 1.0f, 1.0f, 1.0f, 1.0f, 0.8f };
-static const float AURA_R[5]   = { 24, 30, 30, 36, 36 };
-static const float AURA_DMG[5] = { 5, 5, 7, 7, 9 };
-static const int   ORB_N[5]    = { 1, 2, 2, 3, 3 };
-static const float ORB_R[5]    = { 32, 32, 32, 32, 40 };
-static const float ORB_T[5]    = { 2, 2, 2, 2, 1.5f };
-static const float ORB_DMG[5]  = { 10, 10, 14, 14, 14 };
-static const float WAVE_CD[5]  = { 4, 4, 3, 3, 3 };
-static const float WAVE_R[5]   = { 60, 72, 72, 72, 84 };
-static const float WAVE_DMG[5] = { 12, 12, 12, 18, 18 };
-static const float WAVE_PUSH[5] = { 20, 20, 20, 20, 32 };
+/* Los números de las tarjetas. No son const solo para que el simulador los cambie
+ * (SIM_TARJETAS, herramientas/swarm_sim.c); el juego no los toca.
+ * Ataques, por nivel (índice 0 = nivel 1): */
+static int   SHOT_N[5]     = { 1, 2, 2, 2, 3 };
+static float SHOT_DMG[5]   = { 10, 10, 15, 15, 15 };
+static float SHOT_CD[5]    = { 1.0f, 1.0f, 1.0f, 1.0f, 0.8f };
+static int   SHOT_PIERCE[5] = { 0, 0, 0, 1, 1 };   /* enemigos que atraviesa */
+static float AURA_R[5]     = { 24, 30, 30, 36, 36 };
+static float AURA_DMG[5]   = { 5, 5, 7, 7, 9 };
+static float AURA_SLOW[5]  = { 0, 0, 0, 0, 0.3f };   /* cuánto frena lo que está dentro */
+static int   ORB_N[5]      = { 1, 2, 2, 3, 3 };
+static float ORB_R[5]      = { 32, 32, 32, 32, 40 };
+static float ORB_T[5]      = { 2, 2, 2, 2, 1.5f };
+static float ORB_DMG[5]    = { 10, 10, 14, 14, 14 };
+static float WAVE_CD[5]    = { 4, 4, 3, 3, 3 };
+static float WAVE_R[5]     = { 60, 72, 72, 72, 84 };
+static float WAVE_DMG[5]   = { 12, 12, 12, 18, 18 };
+static float WAVE_PUSH[5]  = { 20, 20, 20, 20, 32 };
+/* pasivas, por nivel (índice 0 = sin ella); escritas como cuentas para que den
+ * exactamente lo mismo que antes, cuando eran fórmulas */
+#define LV6(f) { f(0), f(1), f(2), f(3), f(4), f(5) }
+#define F_DMG(k)   (1 + 0.10f * (k))
+#define F_RATE(k)  (1 - 0.08f * (k))
+#define F_AREA(k)  (1 + 0.10f * (k))
+#define F_SPEED(k) (70 * (1 + 0.08f * (k)))
+#define F_MAG(k)   (16 + 12.0f * (k))
+#define F_HP(k)    (100 + 20.0f * (k))
+#define F_REGEN(k) (0.3f * (k))
+#define F_ZERO(k)  (0.0f * (k))
+static float P_DMG[6]   = LV6(F_DMG);    /* multiplica el daño de todos los ataques */
+static float P_RATE[6]  = LV6(F_RATE);   /* multiplica la espera de todo lo que se repite */
+static float P_AREA[6]  = LV6(F_AREA);   /* multiplica el radio del aura, la órbita y la onda */
+static float P_AREA_SHOT[6] = LV6(F_AREA);   /* ídem, el tamaño del proyectil */
+static float P_SPEED[6] = LV6(F_SPEED);  /* px/s */
+static float P_MAGNET[6] = LV6(F_MAG);   /* px */
+static float P_HP[6]    = LV6(F_HP);     /* vida máxima; al tomarla cura lo que suma */
+static float P_REGEN[6] = LV6(F_REGEN);  /* vida por segundo */
+static float P_ARMOR[6] = LV6(F_ZERO);   /* daño que se resta a cada golpe (mínimo 1) */
+/* tarjetas que no salen (la armadura todavía no está en el juego) */
+static int ITEM_OFF[IT_COUNT] = { [IT_ARMOR] = 1 };
 
-static float dmg_mul(void)  { return 1 + 0.10f * lvl[IT_DMG]; }
-static float rate_mul(void) { return 1 - 0.08f * lvl[IT_RATE]; }
-static float area_mul(void) { return 1 + 0.10f * lvl[IT_AREA]; }
-static float speed(void)    { return 70 * (1 + 0.08f * lvl[IT_SPEED]); }
-static float magnet(void)   { return 16 + 12.0f * lvl[IT_MAGNET]; }
-static float hp_max(void)   { return 100 + 20.0f * lvl[IT_HEALTH]; }
+static float dmg_mul(void)  { return P_DMG[lvl[IT_DMG]]; }
+static float rate_mul(void) { return P_RATE[lvl[IT_RATE]]; }
+static float area_mul(void) { return P_AREA[lvl[IT_AREA]]; }
+static float shot_area(void) { return P_AREA_SHOT[lvl[IT_AREA]]; }
+static float speed(void)    { return P_SPEED[lvl[IT_SPEED]]; }
+static float magnet(void)   { return P_MAGNET[lvl[IT_MAGNET]]; }
+static float hp_max(void)   { return P_HP[lvl[IT_HEALTH]]; }
+static float hit_dmg(float d) {   /* lo que te quita un golpe, con la armadura */
+    float a = P_ARMOR[lvl[IT_ARMOR]];
+    if (a <= 0) return d;
+    return d - a < 1 ? 1 : d - a;
+}
 
 /* ----------------------------------------------------------- entidades */
 enum { EN_BASIC, EN_FAST, EN_SLOW, EN_BOSS, EN_TYPES };
@@ -248,7 +280,7 @@ static int unranked;   /* empezó más adelante o con la build fijada (SWARM_STA
  * debe salir nunca en las tarjetas. Con SWARM_START empiezas con esa build puesta (sin
  * elegir tarjetas); sin él, solo cuenta lo que lleva «-». El simulador la usa también
  * para que el bot elija esas tarjetas primero. */
-static const char *const ITEM_ID[IT_COUNT] = { "shot", "aura", "orbit", "wave", "dmg", "rate", "area", "speed", "magnet", "health" };
+static const char *const ITEM_ID[IT_COUNT] = { "shot", "aura", "orbit", "wave", "dmg", "rate", "area", "speed", "magnet", "health", "armor" };
 static int build_lvl[IT_COUNT], build_avoid[IT_COUNT], build_set, build_used;
 
 static int owned(int first, int last);
@@ -387,7 +419,7 @@ static void deal_cards(void) {
     int cand[IT_COUNT], nc = 0;
     int atk = owned(0, N_ATTACKS), pas = owned(N_ATTACKS, IT_COUNT);
     for (int i = 0; i < IT_COUNT; i++) {
-        if (lvl[i] >= MAX_LEVEL || build_avoid[i]) continue;
+        if (lvl[i] >= MAX_LEVEL || build_avoid[i] || ITEM_OFF[i]) continue;
         if (!lvl[i] && (i < N_ATTACKS ? atk >= MAX_ATTACKS : pas >= MAX_PASSIVES)) continue;
         cand[nc++] = i;
     }
@@ -421,7 +453,7 @@ static void choose(int i) {
     if (state == START) { begin(i); return; }
     if (i >= card_n) return;
     lvl[card_item[i]]++;
-    if (card_item[i] == IT_HEALTH) hp += 20;
+    if (card_item[i] == IT_HEALTH) hp += P_HP[lvl[IT_HEALTH]] - P_HP[lvl[IT_HEALTH] - 1];
     pending--;
     state = PLAY;
     if (pending > 0) deal_cards();
@@ -659,7 +691,7 @@ static void fire(void) {
         Enemy *e = t[k < nt ? k : 0];
         float a = atan2f(e->y - py, e->x - px) + (k < nt ? 0 : (k - nt + 1) * 0.2f);
         for (int i = 0; i < MAXP; i++) if (!sh[i].alive) {
-            sh[i] = (Shot){ px, py, cosf(a) * 180, sinf(a) * 180, (W / 2.0f + 20) / 180, SHOT_DMG[L] * dmg_mul(), L >= 3, 1, -1 };
+            sh[i] = (Shot){ px, py, cosf(a) * 180, sinf(a) * 180, (W / 2.0f + 20) / 180, SHOT_DMG[L] * dmg_mul(), SHOT_PIERCE[L], 1, -1 };
             break;
         }
     }
@@ -760,7 +792,7 @@ static void tick(float dt) {
     float mx = (float)(held[3] - held[2]), my = (float)(held[1] - held[0]);
     if (mx || my) { float n = sqrtf(mx * mx + my * my); px += mx / n * speed() * dt; py += my / n * speed() * dt; }
     if (invuln > 0) invuln -= dt;
-    if (lvl[IT_HEALTH]) { hp += 0.3f * lvl[IT_HEALTH] * dt; if (hp > hp_max()) hp = hp_max(); }
+    if (P_REGEN[lvl[IT_HEALTH]] > 0) { hp += P_REGEN[lvl[IT_HEALTH]] * dt; if (hp > hp_max()) hp = hp_max(); }
 
     /* aparecer: ritmo que sube hasta el min 4; olas de largo al azar (25–45 s fuertes,
      * 8–12 s de respiro) */
@@ -794,7 +826,7 @@ static void tick(float dt) {
             e->x += e->vx * dt; e->y += e->vy * dt;
             if (d > far_d && e->vx * dx + e->vy * dy < 0) { e->alive = 0; continue; }   /* ya pasó */
             if (d < EN_SIZE[e->type] / 2 + 6 && invuln <= 0 && !fill) {
-                hp -= EN_DMG[e->type] * edmg;
+                hp -= hit_dmg(EN_DMG[e->type] * edmg);
                 invuln = 0.5f;
                 trace_hit(e);
                 if (hp <= 0) { game_over(); return; }
@@ -849,7 +881,7 @@ static void tick(float dt) {
                     }
                     float lx = px - e->x, ly = py - e->y;
                     if (lx * lx + ly * ly < JP_R * JP_R && invuln <= 0 && !fill) {
-                        hp -= EN_DMG[e->type] * edmg;
+                        hp -= hit_dmg(EN_DMG[e->type] * edmg);
                         invuln = 0.5f;
                         trace_hit(e);
                         if (hp <= 0) { game_over(); return; }
@@ -881,11 +913,12 @@ static void tick(float dt) {
             if (e->ch_ph == CH_AIM) v = 0;
             if (e->ch_ph == CH_DASH) { v = e->ch_far ? CH_FAR_SPD : ch_speed(m); ux = e->ch_dx; uy = e->ch_dy; }
         }
-        if (lvl[IT_AURA] == 5 && d < aura_r && e->ch_ph != CH_DASH) v *= 1 - 0.3f * resist(e->type);
+        if (lvl[IT_AURA] && AURA_SLOW[lvl[IT_AURA] - 1] > 0 && d < aura_r && e->ch_ph != CH_DASH)
+            v *= 1 - AURA_SLOW[lvl[IT_AURA] - 1] * resist(e->type);
         e->x += ux * v * dt; e->y += uy * v * dt;
         float rr = EN_SIZE[e->type] / 2 + 6;
         if (d < rr && invuln <= 0 && !fill && !airborne(e)) {
-            hp -= EN_DMG[e->type] * edmg;
+            hp -= hit_dmg(EN_DMG[e->type] * edmg);
             invuln = 0.5f;
             trace_hit(e);
             if (hp <= 0) { game_over(); return; }
@@ -914,7 +947,7 @@ static void tick(float dt) {
         Shot *s = &sh[i];
         s->x += s->vx * dt; s->y += s->vy * dt; s->life -= dt;
         if (s->life <= 0) { s->alive = 0; continue; }
-        float sr = 2 * area_mul();
+        float sr = 2 * shot_area();
         for (int k = 0; k < MAXE; k++) if (en[k].alive && k != s->last && !airborne(&en[k])) {
             float dx = en[k].x - s->x, dy = en[k].y - s->y, r = EN_SIZE[en[k].type] / 2 + sr;
             if (dx * dx + dy * dy > r * r) continue;
@@ -1098,6 +1131,7 @@ static void icon(int item, float cx, float cy) {
     case IT_SPEED:  tri(cx - 4, cy, 0, 12, 6, c); tri(cx + 5, cy, 0, 12, 6, c); break;
     case IT_MAGNET: ring(cx, cy, 9, 1.0f, color_alpha(c, 150)); diamond(cx, cy, 5, COL_GEM); break;
     case IT_HEALTH: gfx_rect((int)cx - 2, (int)cy - 8, 5, 17, c); gfx_rect((int)cx - 8, (int)cy - 2, 17, 5, c); break;
+    case IT_ARMOR:  gfx_rect((int)cx - 7, (int)cy - 8, 15, 8, c); tri(cx, cy + 3, PI / 2, 14, 7.5f, c); break;
     }
 }
 
@@ -1206,7 +1240,7 @@ static void draw(void) {
             gfx_circle(cx + cosf(a) * r, cy + sinf(a) * r, 4 * area_mul(), gc(COL_ATTACK));
         }
     }
-    for (int i = 0; i < MAXP; i++) if (sh[i].alive) gfx_circle(sx(sh[i].x), sy(sh[i].y), 2 * area_mul(), gc(COL_ATTACK));
+    for (int i = 0; i < MAXP; i++) if (sh[i].alive) gfx_circle(sx(sh[i].x), sy(sh[i].y), 2 * shot_area(), gc(COL_ATTACK));
     int blink = invuln > 0 && !widget_reduce_motion() && ((int)(invuln * 12.5f) & 1);
     gfx_circle(cx, cy, 6, gc(blink ? color_alpha(COL_PLAYER, 110) : COL_PLAYER));
     boss_arrow();
@@ -1304,7 +1338,7 @@ static void focus(int f) { focused = f; if (!f) pause_game(); widget_redraw(); }
 /* Una partida dura minutos: al cerrar (clic central, Ctrl+Alt+Q, apagar la PC) se guarda
  * y al reabrir queda en pausa. Todo lo que la partida necesita para seguir, en orden;
  * SAVE_VERSION sube si cambia la lista o un tipo. */
-#define SAVE_VERSION 2
+#define SAVE_VERSION 3
 #define SAVE_VARS(X) X(lvl) X(en) X(sh) X(gm) X(state) X(start_attack) X(unranked) \
     X(px) X(py) X(hp) X(invuln) X(game_t) X(spawn_acc) X(next_boss) X(ceil_t) \
     X(shot_cd) X(aura_cd) X(orb_ang) X(wave_cd) X(wave_t) X(t_fast) X(t_slow) X(next_form) \
