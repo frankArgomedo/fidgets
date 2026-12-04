@@ -16,8 +16,10 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "herramientas"))
 import buscar_estrategia as be
 
-TECHO = ("l_horizon=0.3942,l_safe=58.23,l_danger=0.6585,l_hit=42.17,l_jump=2369,l_gem=6.199,l_atk=9.64,"
-         "l_orbit_d=40.87,l_orbit=2.996,l_tan=6.294,l_keep=0,l_still=0.8434,boss_w=18.7,gem_r=201.5,mass_r=244.1")
+# T7 (2026-12-04): buscado de nuevo con las tarjetas nuevas (v9, curva de T5, reponer 8 s),
+# desde «pelear de cerca»; dura 13:20 (el de antes, 12:56)
+TECHO = ("l_horizon=0.3915,l_safe=38.35,l_danger=1.005,l_hit=18.76,l_jump=1412,l_gem=10.4,l_atk=6.148,"
+         "l_orbit_d=114.6,l_orbit=3.932,l_tan=6.354,l_keep=0.07346,l_still=2.435,boss_w=19.67,gem_r=61,mass_r=206")
 TU = ("l_horizon=0.6465,l_safe=46.27,l_danger=0.4584,l_hit=3.167,l_jump=7462,l_gem=9.896,l_atk=6.991,"
       "l_orbit_d=153.1,l_orbit=2.752,l_tan=0.7104,l_keep=0.0064,l_still=2.257,boss_w=27.74,gem_r=222.5,mass_r=202.1")
 PERFECTO = ("l_horizon=0.3178,l_safe=84.98,l_danger=1.159,l_hit=9.8,l_jump=8387,l_gem=5.168,l_atk=6.537,"

@@ -1320,7 +1320,7 @@ búsquedas usaron tus tarjetas fijas, y el estudio sugiere una sola build domina
 | T4 | Ajustar hasta pasar los criterios del punto 6, con la búsqueda de builds (preferencias de tarjetas como parámetros de `buscar_estrategia.py`) | hecho: v9 (ver «T4» abajo), más reponer con 8 s y la curva nueva |
 | T5 | Recalibrar la curva de experiencia (techo a los ~9 min) | hecho: vida ×2,0, tope 60 (ver «T5» abajo) |
 | T6 | Llevarlo al juego y que lo juegues (lo que ningún bot reemplaza: si se siente bien) | en el juego (ver «T6» abajo); falta que lo juegues |
-| T7 | Rehacer los bots con las tarjetas nuevas: volver a buscar el techo y el «tú» (sus pesos se ajustaron con las tarjetas de hoy; el «tú» con tus trazas nuevas) y repetir las pruebas del paso 5 | falta |
+| T7 | Rehacer los bots con las tarjetas nuevas: volver a buscar el techo y el «tú» (sus pesos se ajustaron con las tarjetas de hoy; el «tú» con tus trazas nuevas) y repetir las pruebas del paso 5 | en curso: techo hecho (13:20); falta el «tú» (con tus partidas) y el paso 5 |
 
 #### T1: fichas de las tarjetas (propuesta del 2026-12-03, falta que decidas)
 Los números son de partida: los fija T4 con el simulador. Lo que se decide aquí es qué
@@ -1714,6 +1714,26 @@ Para T6: v9, `SIM_REAPARECER=8` y `SIM_CURVA=hp_a=0.414,hp_b=0.0164,xp_cap=60`.
   **Decidido: «Alcance» / «Area»** (los textos que ya tenía; el ícono de flechas hacia
   afuera ayuda a leerlo como agrandar).
 - Falta: que lo juegues.
+
+#### T7: los bots con las tarjetas nuevas (2026-12-04, en curso)
+- **Techo:** dos búsquedas de movimiento (`buscar_estrategia.py`, 40 generaciones, ~15
+  min cada una; plan vida, velocidad, cadencia, armadura; evaluadas con las mismas 768
+  partidas nuevas):
+
+  | | Promedio | Mediana |
+  |---|---|---|
+  | el techo de antes, con el juego nuevo | 12:56 (± 6 s) | 13:38 |
+  | desde el techo de antes (mejor vista) | 13:09 (± 5 s) | 13:57 |
+  | **desde «pelear de cerca» (estimación)** | **13:20 (± 4 s)** | **13:54** |
+
+  El techo casi no se mueve (+24 s): el de antes ya servía, y sigue en ~13:20 como con
+  las tarjetas viejas; el cierre lo sigue poniendo el juego. Queda el de «pelear» en
+  `pruebas_bots.py` (pelea más de cerca y se mueve alrededor de la masa).
+- **«Tú»:** espera tus partidas con traza (`swarm_trazas_t6.txt`; la primera, de 5:10,
+  no cuenta: jugada sin concentrarte y eligiendo tarjetas para probar). Hasta ahora una
+  que cuenta: 8:04, muerte por el saltador. El registro ahora anota cada tarjeta
+  ofrecida y la elegida; una partida cortada a las 6:26 (se cerró Claude, que la había
+  abierto) mostró la vida ofrecida 8 veces en 24 subidas.
 
 **Resuelto en T4:** quedan las 10 (4 ataques; daño, cadencia, área, velocidad, vida y
 armadura). Área se ganó su lugar con órbita y aura (build del tanque), la armadura con
