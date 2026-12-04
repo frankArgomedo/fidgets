@@ -37,18 +37,13 @@ FULL = "shot5,aura5,wave5,{p}5,health5,rate5,dmg5"
 TESTS = {
     "normal": ({}, 0, None),
     "embestidor": ({"SWARM_BOSS": "0"}, 0, None),
-    "saltador_085": ({"SWARM_BOSS": "1"}, 0, None),
-    "saltador_070": ({"SWARM_BOSS": "1", "SIM_SALTADOR_VIDA": "0.70"}, 0, None),
+    "saltador": ({"SWARM_BOSS": "1"}, 0, None),   # con su vida del juego (0,5 del embestidor)
     "sin_velocidad": ({"SWARM_BUILD": "-speed"}, 0, ("techo", "tu", "tipico")),
     "min8_velocidad": ({"SWARM_BUILD": FULL.format(p="speed")}, 8, ("techo", "tu", "tipico")),
     "min8_alcance": ({"SWARM_BUILD": FULL.format(p="area")}, 8, ("techo", "tu", "tipico")),
-    # pasivas con la misma cantidad de tarjetas: las del bot (velocidad, vida, cadencia,
-    # daño; = «normal») con una cambiada por imán, o daño por alcance
-    "imán_por_velocidad": ({"SIM_PASIVAS": "magnet,health,rate,dmg"}, 0, ("techo", "tu", "tipico")),
-    "imán_por_vida": ({"SIM_PASIVAS": "speed,magnet,rate,dmg"}, 0, ("techo", "tu", "tipico")),
-    "imán_por_cadencia": ({"SIM_PASIVAS": "speed,health,magnet,dmg"}, 0, ("techo", "tu", "tipico")),
-    "imán_por_daño": ({"SIM_PASIVAS": "speed,health,rate,magnet"}, 0, ("techo", "tu", "tipico")),
-    "alcance_por_daño": ({"SIM_PASIVAS": "speed,health,rate,area"}, 0, ("techo", "tu", "tipico")),
+    # los planes de los criterios (las 4 pasivas en orden; el imán ya no sale)
+    "plan_velocidad": ({"SIM_PASIVAS": "health,speed,rate,armor"}, 0, ("techo", "tu", "tipico")),
+    "plan_daño": ({"SIM_PASIVAS": "health,dmg,rate,armor"}, 0, ("techo", "tu", "tipico")),
 }
 PROCS = 14
 KINDS = ("embestidor", "saltador")

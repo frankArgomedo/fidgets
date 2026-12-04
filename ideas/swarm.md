@@ -1195,6 +1195,52 @@ cambio deja la nueva en el lugar de la que sale. Tres ataques primero, igual en 
   cierre sigue ahí con cualquier jugador; el techo dura ~5 min tras completarla, el
   «tú» ~3 y el típico ~2:20.
 
+### Paso 5 repetido: el juego de hoy (2026-12-04)
+Las mismas pruebas con el juego de hoy (tarjetas v9, curva de T5, reponer 8 s, opción A
+de 6b) y los bots de T7 (techo de «pelear», «tú» nuevo, típico = el «tú» nuevo con sus
+límites, perfecto como antes). 448 partidas por prueba y bot (224 el perfecto). Salen
+las pruebas del imán (ya no está) y del saltador a 0,70; entran los dos planes de los
+criterios. Medianas:
+
+| Prueba | Techo | «Tú» | Típico | Perfecto |
+|---|---|---|---|---|
+| normal (bolsa de jefes; tarjetas del bot) | 11:58 | 6:59 | 6:28 | 13:57 |
+| solo embestidores | 12:38 | 7:22 | 6:53 | 13:40 |
+| solo saltadores (vida 0,5) | 11:31 | 6:32 | 5:56 | 13:44 |
+| sin velocidad (`-speed`) | 9:56 | 9:00 | 8:31 | — |
+| build completa desde el min 8, con velocidad | 12:33 | 9:36 | 9:08 | — |
+| ídem con alcance en vez de velocidad | 9:56 | 9:11 | 9:06 | — |
+| plan vida, velocidad, cadencia, armadura | **13:15** | 7:22 | 6:42 | — |
+| plan vida, daño, cadencia, armadura | 10:08 | **9:03** | **8:22** | — |
+
+**Jefes**
+- **La diferencia entre jefes casi se cerró:** solo saltadores cuesta ~1:07 al techo,
+  ~50 s al «tú» y ~57 s al típico frente a solo embestidores (antes ~4:30, ~3:20 y
+  ~2:40).
+- En la partida normal se mata a casi todos: el «tú» al 87 % de los embestidores (en
+  29 s) y al 79 % de los saltadores (20 s); el típico 86 % y 72 %; el techo 86 % y 80 %.
+  El saltador sigue pegando más (el «tú» 1,8 golpes/min con él en juego contra 0,01 del
+  embestidor), pero es el golpe final solo en el 7 % de las muertes del «tú» (14 % del
+  típico): ya no es «el que cierra».
+- El perfecto sigue sin recibir golpes del saltador (0,01/min) y ninguna partida llega
+  al corte de 30 min.
+
+**Duración y cierre**
+- Con las tarjetas que elige el bot, el «tú» dura 6:59 y el típico 6:28; con el plan
+  que mejor le va a cada uno, el «tú» 9:03 y el típico 8:22 (tú, 7:38 de mediana en tus
+  2 partidas con la opción A). El techo, 13:15 con su plan; el perfecto 13:57 (antes
+  17:49: el daño del final cierra también al que nunca recibe un golpe del saltador).
+- Con la build completa desde el min 8 todos caen entre los ~9 y ~12:30 min: el cierre
+  sigue ahí; el techo dura ~3 min tras completarla, el «tú» ~1 y el típico ~40 s.
+
+**Pasivas: situacional, como se decidió**
+- Velocidad o daño cambian el resultado al revés según quién juega: el techo pierde
+  3:07 sin velocidad (plan con daño, 10:08) y el «tú» y el típico ganan 1:40 (9:03 y
+  8:22). Con la build completa desde el min 8, velocidad en vez de alcance da +2:37 al
+  techo y +25 s al «tú»; al típico, ~0.
+- Quien esquiva bien necesita velocidad; quien no, daño. Ninguna pasiva es una trampa
+  para todos ni imprescindible para todos.
+
 ### Estudio de las tarjetas (2026-12-03)
 `herramientas\estudio_tarjetas.py`, con techo, «tú» y típico, 336 partidas por prueba y
 bot. Perillas nuevas del simulador: `cards=3` (elige al azar, sin plan), `SIM_TODAS`
@@ -1320,7 +1366,7 @@ búsquedas usaron tus tarjetas fijas, y el estudio sugiere una sola build domina
 | T4 | Ajustar hasta pasar los criterios del punto 6, con la búsqueda de builds (preferencias de tarjetas como parámetros de `buscar_estrategia.py`) | hecho: v9 (ver «T4» abajo), más reponer con 8 s y la curva nueva |
 | T5 | Recalibrar la curva de experiencia (techo a los ~9 min) | hecho: vida ×2,0, tope 60 (ver «T5» abajo) |
 | T6 | Llevarlo al juego y que lo juegues (lo que ningún bot reemplaza: si se siente bien) | hecho: en el juego y jugado (3 partidas que cuentan: 8:04, 6:37, 9:10; «en general bien») |
-| T7 | Rehacer los bots con las tarjetas nuevas: volver a buscar el techo y el «tú» (sus pesos se ajustaron con las tarjetas de hoy; el «tú» con tus trazas nuevas) y repetir las pruebas del paso 5 | en curso: techo hecho (13:20); «tú» hecho (7:15, con tus 3 partidas); el paso 5 al final |
+| T7 | Rehacer los bots con las tarjetas nuevas: volver a buscar el techo y el «tú» (sus pesos se ajustaron con las tarjetas de hoy; el «tú» con tus trazas nuevas) y repetir las pruebas del paso 5 | hecho: techo (13:20), «tú» (7:15, con tus 3 partidas) y el paso 5 repetido (ver «Paso 5 repetido») |
 
 #### T1: fichas de las tarjetas (propuesta del 2026-12-03, falta que decidas)
 Los números son de partida: los fija T4 con el simulador. Lo que se decide aquí es qué
@@ -1996,10 +2042,10 @@ También se puede probar agregar.
 | 2 | Bot «tú» calibrado con tus trazas | hecho: el «tú» (diferencia 0,66; dura 9:47 de promedio, 11:02 de mediana) |
 | 3 | Jugador típico | hecho, sintético: típico 6:25 de promedio y flojo 4:29 (sin trazas de otras personas) |
 | 4 | Techo humano | hecho: 13:35 con 200 ms (150 ms igual, 250 ms 9:22); reflejos perfectos 17:33 |
-| 5 | Repetir las pruebas de jefes y de la partida con los tres | hecho (ver «Paso 5»), más el «Estudio de las tarjetas» |
+| 5 | Repetir las pruebas de jefes y de la partida con los tres | hecho (ver «Paso 5»), más el «Estudio de las tarjetas»; repetido con el juego de hoy (2026-12-04, «Paso 5 repetido») |
 | 6a | Cierre de las ~12 min | **decidido: se queda** (funciona con los tres jugadores) |
-| 6b | Saltador (y los jefes) | en curso. Medido (T7): desde el 2.º jefe, de cualquier tipo, casi nadie lo mata (su vida sigue la curva) y el saltador está en ~95 % de las muertes. **Decidido: opción A, que los jefes se puedan matar**: probada en el simulador (jefes con la mitad de la curva, daño de los enemigos solo al final, `dmg_b` 0,00536); el «tú» pasa los criterios, el típico falla en velocidad primero (81 %). Recalibrada con el «tú» nuevo (2026-12-04: `dmg_b` 0,00589; el «tú» sigue en 7:19; meta de ~8 min decidida). La velocidad queda situacional (decidido 2026-12-04: ningún número la arregla; vale ~5 min al techo y 15–20 s a los demás). Saltador con la mitad de vida (0,5) y `dmg_b` 0,00768: el techo mata al 2.º saltador como al 2.º embestidor, el «tú» casi. **En el juego desde el 2026-12-04** (`BOSS_A` 0,207, `BOSS_B` 0,0082, `BK_HP` del saltador 0,5, `DMG_B` 0,00768; el simulador sin perillas da partidas idénticas byte a byte, 3 semillas). Jugada (2 partidas, 6:20 y 8:57): «bien». Falta: repetir las pruebas del paso 5 |
-| 6c | Tarjetas (y experiencia) | **rehacerlas**: ver «Rehacer las tarjetas»; T1–T6 hechos, T7 en curso |
+| 6b | Saltador (y los jefes) | hecho. Medido (T7): desde el 2.º jefe, de cualquier tipo, casi nadie lo mata (su vida sigue la curva) y el saltador está en ~95 % de las muertes. **Decidido: opción A, que los jefes se puedan matar**: probada en el simulador (jefes con la mitad de la curva, daño de los enemigos solo al final, `dmg_b` 0,00536); el «tú» pasa los criterios, el típico falla en velocidad primero (81 %). Recalibrada con el «tú» nuevo (2026-12-04: `dmg_b` 0,00589; el «tú» sigue en 7:19; meta de ~8 min decidida). La velocidad queda situacional (decidido 2026-12-04: ningún número la arregla; vale ~5 min al techo y 15–20 s a los demás). Saltador con la mitad de vida (0,5) y `dmg_b` 0,00768: el techo mata al 2.º saltador como al 2.º embestidor, el «tú» casi. **En el juego desde el 2026-12-04** (`BOSS_A` 0,207, `BOSS_B` 0,0082, `BK_HP` del saltador 0,5, `DMG_B` 0,00768; el simulador sin perillas da partidas idénticas byte a byte, 3 semillas). Jugada (2 partidas, 6:20 y 8:57): «bien». Paso 5 repetido: entre jefes ya cuesta ~1 min en vez de ~3–4; el saltador es el golpe final en el 7 % de las muertes del «tú». **Hecho** |
+| 6c | Tarjetas (y experiencia) | **rehacerlas**: ver «Rehacer las tarjetas»; T1–T7 hechos |
 | 7 | Vórtice | falta (probado con los mismos bots, después de 6) |
 
 **Para no olvidar** (además de las tablas):
@@ -2010,7 +2056,7 @@ También se puede probar agregar.
 - **Orden de lo que sigue** (2026-12-04): 1) recalibrar el «tú» con tus 3 partidas
   nuevas (hecho: 7:15); 2) recalibrar la opción A con él (hecho: `dmg_b` 0,00589); 3) la velocidad
   (hecho: queda situacional); 4) acercar el saltador al
-  embestidor (hecho: vida 0,5, `dmg_b` 0,00768); 5) llevar la opción A al juego y jugarla (hecho: «bien», 2 partidas); 6) repetir las pruebas del paso 5; 7) vórtice; al final, limpieza.
+  embestidor (hecho: vida 0,5, `dmg_b` 0,00768); 5) llevar la opción A al juego y jugarla (hecho: «bien», 2 partidas); 6) repetir las pruebas del paso 5 (hecho); 7) vórtice; al final, limpieza.
 - Tus partidas: abrir swarm desde una ventana propia de PowerShell con `SWARM_TRACE` y
   `SWARM_LOG` (`swarm_trazas_t6.txt`, `swarm_partidas_t6.txt`); si lo abre Claude, se
   cierra con él. La primera partida de `swarm_trazas_t6.txt` (5:10) no cuenta, y en el
