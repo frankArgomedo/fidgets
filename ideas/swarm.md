@@ -1976,6 +1976,7 @@ Para T6: v9, `SIM_REAPARECER=8` y `SIM_CURVA=hp_a=0.414,hp_b=0.0164,xp_cap=60`.
     - Duración: mediana 7:38 (el «tú» con la opción A, 7:16; tus partidas de T6, 8:04).
       Los jefes te duran menos que al «tú» (7–30 s contra 18–27 s el 1.º): la órbita a 5
       les pega mucho.
+    - Cómo la sentiste: «bien».
 
 
 **Resuelto en T4:** quedan las 10 (4 ataques; daño, cadencia, área, velocidad, vida y
@@ -1997,7 +1998,7 @@ También se puede probar agregar.
 | 4 | Techo humano | hecho: 13:35 con 200 ms (150 ms igual, 250 ms 9:22); reflejos perfectos 17:33 |
 | 5 | Repetir las pruebas de jefes y de la partida con los tres | hecho (ver «Paso 5»), más el «Estudio de las tarjetas» |
 | 6a | Cierre de las ~12 min | **decidido: se queda** (funciona con los tres jugadores) |
-| 6b | Saltador (y los jefes) | en curso. Medido (T7): desde el 2.º jefe, de cualquier tipo, casi nadie lo mata (su vida sigue la curva) y el saltador está en ~95 % de las muertes. **Decidido: opción A, que los jefes se puedan matar**: probada en el simulador (jefes con la mitad de la curva, daño de los enemigos solo al final, `dmg_b` 0,00536); el «tú» pasa los criterios, el típico falla en velocidad primero (81 %). Recalibrada con el «tú» nuevo (2026-12-04: `dmg_b` 0,00589; el «tú» sigue en 7:19; meta de ~8 min decidida). La velocidad queda situacional (decidido 2026-12-04: ningún número la arregla; vale ~5 min al techo y 15–20 s a los demás). Saltador con la mitad de vida (0,5) y `dmg_b` 0,00768: el techo mata al 2.º saltador como al 2.º embestidor, el «tú» casi. **En el juego desde el 2026-12-04** (`BOSS_A` 0,207, `BOSS_B` 0,0082, `BK_HP` del saltador 0,5, `DMG_B` 0,00768; el simulador sin perillas da partidas idénticas byte a byte, 3 semillas). Falta: que la juegues |
+| 6b | Saltador (y los jefes) | en curso. Medido (T7): desde el 2.º jefe, de cualquier tipo, casi nadie lo mata (su vida sigue la curva) y el saltador está en ~95 % de las muertes. **Decidido: opción A, que los jefes se puedan matar**: probada en el simulador (jefes con la mitad de la curva, daño de los enemigos solo al final, `dmg_b` 0,00536); el «tú» pasa los criterios, el típico falla en velocidad primero (81 %). Recalibrada con el «tú» nuevo (2026-12-04: `dmg_b` 0,00589; el «tú» sigue en 7:19; meta de ~8 min decidida). La velocidad queda situacional (decidido 2026-12-04: ningún número la arregla; vale ~5 min al techo y 15–20 s a los demás). Saltador con la mitad de vida (0,5) y `dmg_b` 0,00768: el techo mata al 2.º saltador como al 2.º embestidor, el «tú» casi. **En el juego desde el 2026-12-04** (`BOSS_A` 0,207, `BOSS_B` 0,0082, `BK_HP` del saltador 0,5, `DMG_B` 0,00768; el simulador sin perillas da partidas idénticas byte a byte, 3 semillas). Jugada (2 partidas, 6:20 y 8:57): «bien». Falta: repetir las pruebas del paso 5 |
 | 6c | Tarjetas (y experiencia) | **rehacerlas**: ver «Rehacer las tarjetas»; T1–T6 hechos, T7 en curso |
 | 7 | Vórtice | falta (probado con los mismos bots, después de 6) |
 
@@ -2009,8 +2010,7 @@ También se puede probar agregar.
 - **Orden de lo que sigue** (2026-12-04): 1) recalibrar el «tú» con tus 3 partidas
   nuevas (hecho: 7:15); 2) recalibrar la opción A con él (hecho: `dmg_b` 0,00589); 3) la velocidad
   (hecho: queda situacional); 4) acercar el saltador al
-  embestidor (hecho: vida 0,5, `dmg_b` 0,00768); 5) llevar la opción A al juego y jugarla (si cambia algo, rehacer el
-  techo); 6) repetir las pruebas del paso 5; 7) vórtice; al final, limpieza.
+  embestidor (hecho: vida 0,5, `dmg_b` 0,00768); 5) llevar la opción A al juego y jugarla (hecho: «bien», 2 partidas); 6) repetir las pruebas del paso 5; 7) vórtice; al final, limpieza.
 - Tus partidas: abrir swarm desde una ventana propia de PowerShell con `SWARM_TRACE` y
   `SWARM_LOG` (`swarm_trazas_t6.txt`, `swarm_partidas_t6.txt`); si lo abre Claude, se
   cierra con él. La primera partida de `swarm_trazas_t6.txt` (5:10) no cuenta, y en el
