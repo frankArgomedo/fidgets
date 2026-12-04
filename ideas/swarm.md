@@ -1861,6 +1861,54 @@ Para T6: v9, `SIM_REAPARECER=8` y `SIM_CURVA=hp_a=0.414,hp_b=0.0164,xp_cap=60`.
   - Ojo: el «tú» y el típico duran ahora ~3 min menos que con el de antes; todo lo que se
     calibró con el «tú» de antes (la opción A, el típico de los criterios) hay que
     repetirlo con este.
+- **Meta de duración** (decidido 2026-12-04): **se queda la curva de hoy (×2,0)**, con
+  tu partida en ~8 min («para mi caso, en lo que me divierte y el tiempo que le puedo
+  dedicar»); quien juega mejor dura más solo (techo ~13:50). Para comparar: volver a la
+  meta de T5 (~10:45 con el «tú» nuevo) pedía bajar la curva a ×1,39 (techo 15:16,
+  típico 8:58).
+- **La opción A con el «tú» nuevo** (jefes con la mitad de la curva; el daño del final
+  buscado para que el «tú» con su plan siga en 7:23; 336 partidas):
+
+  | | Hoy | Opción A, daño de hoy | **Opción A, `dmg_b` 0,00589** |
+  |---|---|---|---|
+  | «tú» | 7:23 | 8:29 | **7:19** |
+  | típico | 6:34 | | 6:39 |
+  | techo | 13:54 | | 13:21 |
+  | «tú» mata al 2.º embestidor | 7 % en 149 s | 70 % en 57 s | 65 % en 52 s |
+  | «tú» mata al 2.º saltador | 1 % en 154 s | 35 % en 65 s | **19 % en 58 s** |
+  | techo: 2.º embestidor / 2.º saltador | 40 % / 23 % | | 90 % / 79 % |
+  | «tú» muere con saltador en juego | 73 % | 57 % | 49 % |
+
+  - El daño del final casi no mueve la duración entre 0,0045 y 0,006 (7:29–7:15): el
+    «tú» muere antes de que pese. Los 2.º jefes salen hacia el 7:50–8:20, así que el
+    «tú» apenas llega a ellos; el techo sí y los mata. El 2.º saltador sigue mucho más
+    difícil que el 2.º embestidor (19 % contra 65 %): para el paso 4.
+  - Sin subir el daño, la opción A da +1 min al «tú» (8:29): matar jefes se nota en el
+    tiempo. Se siguió la meta de no cambiar la duración, pero queda como alternativa.
+- **Criterios con el «tú» nuevo** (336 partidas por prueba):
+
+  | | «Tú», plan vida-velocidad-cadencia-armadura | «Tú», plan vida-daño-cadencia-armadura | Típico (vida-daño-cadencia-armadura) |
+  |---|---|---|---|
+  | **hoy:** con el plan | 7:31 (7:23) | 8:31 (8:39) | 7:12 (7:32) |
+  | inicios | 91 % | 97 % | 91 % |
+  | al azar | **74 % (falla)** | 65 % | 66 % |
+  | pasivas primero, la peor | velocidad 87 % | **velocidad 84 % (falla)**, armadura 85 % | **velocidad 84 % (falla)** |
+  | peor «sin» | vida 92 % | disparo 86 % | disparo 84 % |
+  | **opción A:** con el plan | 7:27 (7:21) | 8:51 (8:53) | 7:59 (8:18) |
+  | inicios | 89 % | 93 % | 95 % |
+  | al azar | **73 % (falla)** | 61 % | 60 % |
+  | pasivas primero, la peor | **velocidad 84 % (falla)** | **velocidad 77 % (falla)** | **velocidad 77 % (falla)** |
+  | peor «sin» | vida 94 % | disparo 89 % | disparo 80 % |
+
+  - **Con el «tú» nuevo la velocidad ya no es la carta del que esquiva:** sin ella el
+    «tú» dura 116 % (hoy) y 122 % (opción A), y su mejor plan es el del típico, sin
+    velocidad (8:39 contra 7:23, más cerca de tus 8:04 reales, aunque tú tomaste
+    velocidad en 2 de las partidas). El de antes, que esquivaba más, la necesitaba (98 %).
+  - Así que **el paso 3 ya no es solo para quien esquiva poco: hoy la velocidad es la
+    carta floja para todos** (84–87 % primero; 77 % con la opción A, que castiga más
+    retrasar vida y armadura). El juego de hoy ya no pasa los criterios con los bots
+    nuevos; la opción A no lo empeora en nada más que en eso.
+  - Lo demás pasa con margen; con el plan sin velocidad, «al azar» queda en 60–65 %.
 
 **Resuelto en T4:** quedan las 10 (4 ataques; daño, cadencia, área, velocidad, vida y
 armadura). Área se ganó su lugar con órbita y aura (build del tanque), la armadura con
@@ -1881,7 +1929,7 @@ También se puede probar agregar.
 | 4 | Techo humano | hecho: 13:35 con 200 ms (150 ms igual, 250 ms 9:22); reflejos perfectos 17:33 |
 | 5 | Repetir las pruebas de jefes y de la partida con los tres | hecho (ver «Paso 5»), más el «Estudio de las tarjetas» |
 | 6a | Cierre de las ~12 min | **decidido: se queda** (funciona con los tres jugadores) |
-| 6b | Saltador (y los jefes) | en curso. Medido (T7): desde el 2.º jefe, de cualquier tipo, casi nadie lo mata (su vida sigue la curva) y el saltador está en ~95 % de las muertes. **Decidido: opción A, que los jefes se puedan matar**: probada en el simulador (jefes con la mitad de la curva, daño de los enemigos solo al final, `dmg_b` 0,00536); el «tú» pasa los criterios, el típico falla en velocidad primero (81 %). Falta: recalibrarla con el «tú» nuevo (ya buscado: dura 7:15, el de antes 10:09), intentar ajustar la velocidad (si no, se acepta como situacional), acercar el saltador al embestidor y llevarla al juego |
+| 6b | Saltador (y los jefes) | en curso. Medido (T7): desde el 2.º jefe, de cualquier tipo, casi nadie lo mata (su vida sigue la curva) y el saltador está en ~95 % de las muertes. **Decidido: opción A, que los jefes se puedan matar**: probada en el simulador (jefes con la mitad de la curva, daño de los enemigos solo al final, `dmg_b` 0,00536); el «tú» pasa los criterios, el típico falla en velocidad primero (81 %). Recalibrada con el «tú» nuevo (2026-12-04: `dmg_b` 0,00589; el «tú» sigue en 7:19; meta de ~8 min decidida). Con el «tú» nuevo la velocidad es la carta floja para todos (77 % primero con la opción A). Falta: ajustar la velocidad, acercar el saltador al embestidor y llevarla al juego |
 | 6c | Tarjetas (y experiencia) | **rehacerlas**: ver «Rehacer las tarjetas»; T1–T6 hechos, T7 en curso |
 | 7 | Vórtice | falta (probado con los mismos bots, después de 6) |
 
@@ -1891,8 +1939,8 @@ También se puede probar agregar.
   nuevas, la curva de T5 y la reposición con 8 s. La opción A de 6b todavía es solo del
   simulador (`BOSS_A`, `BOSS_B` existen en `swarm.c` pero valen lo de siempre).
 - **Orden de lo que sigue** (2026-12-04): 1) recalibrar el «tú» con tus 3 partidas
-  nuevas (hecho: 7:15); 2) recalibrar la opción A con él (daño final y criterios); 3) intentar ajustar
-  la velocidad para quien esquiva poco (si no, situacional); 4) acercar el saltador al
+  nuevas (hecho: 7:15); 2) recalibrar la opción A con él (hecho: `dmg_b` 0,00589); 3) ajustar
+  la velocidad, que con el «tú» nuevo es la carta floja para todos; 4) acercar el saltador al
   embestidor; 5) llevar la opción A al juego y jugarla (si cambia algo, rehacer el
   techo); 6) repetir las pruebas del paso 5; 7) vórtice; al final, limpieza.
 - Tus partidas: abrir swarm desde una ventana propia de PowerShell con `SWARM_TRACE` y
