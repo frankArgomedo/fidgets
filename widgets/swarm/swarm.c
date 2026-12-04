@@ -56,7 +56,9 @@
  *   SWARM_FILL = 1     pantalla llena: enemigos al tope, todos los tipos, tres ataques
  *                      en nivel 3 y el jugador no muere
  *   SWARM_LOG = ruta   al morir, agrega una línea a ese archivo con el ataque inicial,
- *                      el tiempo, el nivel y las mejoras (para calibrar la simulación)
+ *                      el tiempo, el nivel y las mejoras (para calibrar la simulación);
+ *                      durante la partida, cada jefe, formación y tarjeta (las ofrecidas
+ *                      y la elegida)
  *   SWARM_START = min  empieza en ese minuto (para probar): eliges de una vez las tarjetas
  *                      que tendrías a esa altura; no cuenta para el récord
  *   SWARM_BUILD = ...  «shot4,wave4,rate3,health3,-speed»: con SWARM_START empiezas con esa
@@ -455,6 +457,13 @@ static void begin(int attack);
 static void choose(int i) {
     if (state == START) { begin(i); return; }
     if (i >= card_n) return;
+    if (log_path[0]) {   /* registro (prototipo): lo que salió y lo que elegiste, con el nivel al que sube */
+        char b[160];
+        int n = wsprintfA(b, "  tarjeta segundo=%d nivel=%d ofrecidas=", (int)game_t, level);
+        for (int k = 0; k < card_n; k++) n += wsprintfA(b + n, "%s%d,", ITEM_ID[card_item[k]], lvl[card_item[k]] + 1);
+        n += wsprintfA(b + n - 1, " elegida=%s%d\r\n", ITEM_ID[card_item[i]], lvl[card_item[i]] + 1) - 1;
+        log_line(b, n);
+    }
     lvl[card_item[i]]++;
     if (card_item[i] == IT_HEALTH) hp += P_HP[lvl[IT_HEALTH]] - P_HP[lvl[IT_HEALTH] - 1];
     pending--;
