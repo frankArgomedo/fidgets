@@ -1319,7 +1319,7 @@ búsquedas usaron tus tarjetas fijas, y el estudio sugiere una sola build domina
 | T3 | Tarjetas ajustables desde el simulador sin recompilar (sus números como perillas) | hecho (ver «T3» abajo) |
 | T4 | Ajustar hasta pasar los criterios del punto 6, con la búsqueda de builds (preferencias de tarjetas como parámetros de `buscar_estrategia.py`) | hecho: v9 (ver «T4» abajo), más reponer con 8 s y la curva nueva |
 | T5 | Recalibrar la curva de experiencia (techo a los ~9 min) | hecho: vida ×2,0, tope 60 (ver «T5» abajo) |
-| T6 | Llevarlo al juego y que lo juegues (lo que ningún bot reemplaza: si se siente bien) | falta |
+| T6 | Llevarlo al juego y que lo juegues (lo que ningún bot reemplaza: si se siente bien) | en el juego (ver «T6» abajo); falta que lo juegues |
 | T7 | Rehacer los bots con las tarjetas nuevas: volver a buscar el techo y el «tú» (sus pesos se ajustaron con las tarjetas de hoy; el «tú» con tus trazas nuevas) y repetir las pruebas del paso 5 | falta |
 
 #### T1: fichas de las tarjetas (propuesta del 2026-12-03, falta que decidas)
@@ -1397,7 +1397,7 @@ build buena):
    proyectil más grande acierta más y roza a dos enemigos). Lo situacional sale de lo
    que se ve: un aura más grande cambia más que una bala más grande, y eso se nota
    jugando. Descartado rehacer el alcance: el problema era la regla escondida, no la
-   tarjeta. **El nombre queda pendiente para T6**: «alcance» hace pensar en llegar
+   tarjeta. **El nombre se decidió en T6 (se queda «Alcance» / «Area»)**: «alcance» hace pensar en llegar
    más lejos, no en agrandar, y ninguna alternativa convenció («Tamaño» se lee como el
    del jugador; tampoco «Área», «Más grande», «Expansión», «Amplitud», «Magnitud» ni
    «Radio»). Se elige en T6 viendo la tarjeta y el efecto en el juego (fotos en los
@@ -1698,6 +1698,23 @@ de ser constantes (`SIM_CURVA`); el juego sigue con los valores de antes hasta T
 
 Para T6: v9, `SIM_REAPARECER=8` y `SIM_CURVA=hp_a=0.414,hp_b=0.0164,xp_cap=60`.
 
+#### T6: en el juego (2026-12-04)
+- `swarm.c` juega con la v9 (las tablas con sus números; la armadura sale, el imán no),
+  la curva de T5 (`HP_A = 0.414`, `HP_B = 0.0164`, `XP_CAP = 60`) y `RESPAWN_S = 8`.
+  Comprobado con el simulador: sin perillas da partidas idénticas (byte a byte, 3
+  semillas) a la v9 con `SIM_TARJETAS`, `SIM_REAPARECER=8` y `SIM_CURVA`.
+- La partida guardada lleva los lugares ocupados (`ghost_t`, `ghost_n`; `SAVE_VERSION`
+  4, así que una guardada con la versión de antes no se carga). Probado: guardar con 9
+  lugares ocupados, reabrir y volver a guardar da el mismo archivo.
+- El imán sigue en el código (apagado con `ITEM_OFF`): el simulador y los bots de T7 lo
+  nombran. Se quita con las perillas de prueba al terminar.
+- Llenado pasa; 67,5 KB.
+- **Nombre de «área»:** fotos de la tarjeta con Alcance / Cobertura / Extensión /
+  Envergadura y Area / Reach / Size / Spread («Envergadura» no cabe en la tarjeta).
+  **Decidido: «Alcance» / «Area»** (los textos que ya tenía; el ícono de flechas hacia
+  afuera ayuda a leerlo como agrandar).
+- Falta: que lo juegues.
+
 **Resuelto en T4:** quedan las 10 (4 ataques; daño, cadencia, área, velocidad, vida y
 armadura). Área se ganó su lugar con órbita y aura (build del tanque), la armadura con
 su papel nuevo y el daño con quien no esquiva. Lo que se discutió antes:
@@ -1722,10 +1739,9 @@ También se puede probar agregar.
 | 7 | Vórtice | falta (probado con los mismos bots, después de 6) |
 
 **Para no olvidar** (además de las tablas):
-- El widget no cambió de comportamiento desde el 2026-12-02: todo lo de los pasos 1–5
-  es del simulador. Lo único tocado en `swarm.c`: `BK_HP` dejó de ser `const` para que
-  el simulador cambie la vida del saltador, y (T3) las tarjetas pasaron a tablas, con
-  la armadura apagada; se juega igual.
+- El widget no cambió de comportamiento del 2026-12-02 al 2026-12-04: todo lo de los
+  pasos 1–5 y T1–T5 es del simulador. En T6 (2026-12-04) el juego pasó a las tarjetas
+  nuevas, la curva de T5 y la reposición con 8 s.
 - Herramientas nuevas: `buscar_estrategia.py` (techo y «tú»), `niveles.py`,
   `pruebas_bots.py`, `estudio_tarjetas.py`, `ver_bot.ps1`. Los bots (techo, «tú»,
   típico, perfecto) están definidos en `pruebas_bots.py`.

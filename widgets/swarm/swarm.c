@@ -130,47 +130,39 @@ enum { IT_SHOT, IT_AURA, IT_ORBIT, IT_WAVE, IT_DMG, IT_RATE, IT_AREA, IT_SPEED, 
 #define MAX_LEVEL 5
 static int lvl[IT_COUNT];
 
-/* Los números de las tarjetas. No son const solo para que el simulador los cambie
- * (SIM_TARJETAS, herramientas/swarm_sim.c); el juego no los toca.
+/* Los números de las tarjetas (v9 de ideas/swarm.md, «Rehacer las tarjetas», T4). No son
+ * const solo para que el simulador los cambie (SIM_TARJETAS, herramientas/swarm_sim.c);
+ * el juego no los toca.
  * Ataques, por nivel (índice 0 = nivel 1): */
-static int   SHOT_N[5]     = { 1, 2, 2, 2, 3 };
-static float SHOT_DMG[5]   = { 10, 10, 15, 15, 15 };
-static float SHOT_CD[5]    = { 1.0f, 1.0f, 1.0f, 1.0f, 0.8f };
-static int   SHOT_PIERCE[5] = { 0, 0, 0, 1, 1 };   /* enemigos que atraviesa */
-static float AURA_R[5]     = { 24, 30, 30, 36, 36 };
-static float AURA_DMG[5]   = { 5, 5, 7, 7, 9 };
-static float AURA_SLOW[5]  = { 0, 0, 0, 0, 0.3f };   /* cuánto frena lo que está dentro */
-static int   ORB_N[5]      = { 1, 2, 2, 3, 3 };
-static float ORB_R[5]      = { 32, 32, 32, 32, 40 };
-static float ORB_T[5]      = { 2, 2, 2, 2, 1.5f };
-static float ORB_DMG[5]    = { 10, 10, 14, 14, 14 };
-static float WAVE_CD[5]    = { 4, 4, 3, 3, 3 };
-static float WAVE_R[5]     = { 60, 72, 72, 72, 84 };
-static float WAVE_DMG[5]   = { 12, 12, 12, 18, 18 };
-static float WAVE_PUSH[5]  = { 20, 20, 20, 20, 32 };
-/* pasivas, por nivel (índice 0 = sin ella); escritas como cuentas para que den
- * exactamente lo mismo que antes, cuando eran fórmulas */
-#define LV6(f) { f(0), f(1), f(2), f(3), f(4), f(5) }
-#define F_DMG(k)   (1 + 0.10f * (k))
-#define F_RATE(k)  (1 - 0.08f * (k))
-#define F_AREA(k)  (1 + 0.10f * (k))
-#define F_SPEED(k) (70 * (1 + 0.08f * (k)))
-#define F_MAG(k)   (16 + 12.0f * (k))
-#define F_HP(k)    (100 + 20.0f * (k))
-#define F_REGEN(k) (0.3f * (k))
-#define F_ZERO(k)  (0.0f * (k))
-static float P_DMG[6]   = LV6(F_DMG);    /* multiplica el daño de todos los ataques */
-static float P_RATE[6]  = LV6(F_RATE);   /* multiplica la espera de todo lo que se repite */
-static float P_AREA[6]  = LV6(F_AREA);   /* multiplica el radio del aura, la órbita y la onda */
-static float P_AREA_SHOT[6] = LV6(F_AREA);   /* ídem, el tamaño del proyectil */
-static float P_SPEED[6] = LV6(F_SPEED);  /* px/s */
-static float P_MAGNET[6] = LV6(F_MAG);   /* px */
-static float P_HP[6]    = LV6(F_HP);     /* vida máxima; al tomarla cura lo que suma */
-static float P_REGEN[6] = LV6(F_REGEN);  /* vida por segundo */
-static float P_ARMOR[6] = LV6(F_ZERO);   /* daño que se resta a cada golpe (mínimo 1) */
-static float P_ARMOR_PCT[6] = LV6(F_ZERO);   /* parte del golpe que se quita, salvo los del jefe */
-/* tarjetas que no salen (la armadura todavía no está en el juego) */
-static int ITEM_OFF[IT_COUNT] = { [IT_ARMOR] = 1 };
+static int   SHOT_N[5]     = { 1, 2, 2, 3, 4 };
+static float SHOT_DMG[5]   = { 10, 10, 13, 15, 18 };
+static float SHOT_CD[5]    = { 1.0f, 0.95f, 0.9f, 0.85f, 0.7f };
+static int   SHOT_PIERCE[5] = { 0, 0, 1, 1, 2 };   /* enemigos que atraviesa */
+static float AURA_R[5]     = { 26, 30, 32, 36, 40 };
+static float AURA_DMG[5]   = { 6, 7, 8, 10, 12 };
+static float AURA_SLOW[5]  = { 0, 0, 0.15f, 0.25f, 0.4f };   /* cuánto frena lo que está dentro */
+static int   ORB_N[5]      = { 2, 2, 3, 3, 4 };
+static float ORB_R[5]      = { 34, 36, 38, 42, 48 };
+static float ORB_T[5]      = { 2, 1.9f, 1.8f, 1.6f, 1.3f };
+static float ORB_DMG[5]    = { 12, 12, 14, 18, 22 };
+static float WAVE_CD[5]    = { 4, 3.7f, 3.4f, 3, 2.6f };
+static float WAVE_R[5]     = { 60, 66, 72, 82, 96 };
+static float WAVE_DMG[5]   = { 10, 10, 12, 16, 20 };
+static float WAVE_PUSH[5]  = { 24, 28, 32, 38, 46 };
+/* pasivas, por nivel (índice 0 = sin ella) */
+static float P_DMG[6]   = { 1, 1.2f, 1.36f, 1.5f, 1.62f, 1.72f };   /* multiplica el daño de todos los ataques */
+static float P_RATE[6]  = { 1, 0.9f, 0.82f, 0.75f, 0.69f, 0.64f };  /* multiplica la espera de todo lo que se repite */
+static float P_AREA[6]  = { 1, 1.12f, 1.22f, 1.31f, 1.39f, 1.45f }; /* multiplica el radio del aura, la órbita y la onda */
+static float P_AREA_SHOT[6] = { 1, 1.2f, 1.4f, 1.6f, 1.8f, 2 };     /* ídem, el tamaño del proyectil (se nota más) */
+static float P_SPEED[6] = { 70, 77, 83, 88, 93, 98 };               /* px/s */
+static float P_MAGNET[6] = { 28, 28, 28, 28, 28, 28 };              /* px (la tarjeta ya no sale) */
+static float P_HP[6]    = { 100, 115, 130, 145, 160, 175 };         /* vida máxima; al tomarla cura lo que suma */
+static float P_REGEN[6] = { 0, 0.1f, 0.2f, 0.3f, 0.4f, 0.5f };      /* vida por segundo */
+static float P_ARMOR[6] = { 0, 0, 0, 0, 0, 0 };                     /* daño que se resta a cada golpe (mínimo 1) */
+static float P_ARMOR_PCT[6] = { 0, 0.12f, 0.22f, 0.30f, 0.37f, 0.43f };   /* parte del golpe que se quita, salvo los del jefe */
+/* tarjetas que no salen: el imán (quitado en T1; su código se va con las perillas de
+ * prueba, porque el simulador todavía lo nombra) */
+static int ITEM_OFF[IT_COUNT] = { [IT_MAGNET] = 1 };
 
 static float dmg_mul(void)  { return P_DMG[lvl[IT_DMG]]; }
 static float rate_mul(void) { return P_RATE[lvl[IT_RATE]]; }
@@ -320,7 +312,7 @@ static float frange(float lo, float hi) { return lo + (hi - lo) * frand(); }
 /* experiencia para subir: 5, 9, 13… hasta un tope, porque la que entra deja de crecer
  * hacia el min 5 (la aparición llega a su tope); sin él, las últimas tarjetas se
  * espaciaban hasta ~30 s */
-static float XP_STEP = 4, XP_CAP = 85;   /* no son const solo para el simulador (SIM_CURVA) */
+static float XP_STEP = 4, XP_CAP = 60;   /* no son const solo para el simulador (SIM_CURVA) */
 static int xp_need(void) { int n = 5 + (int)(XP_STEP * (level - 1)), c = (int)XP_CAP; return n < c ? n : c; }
 
 /* curva de dificultad (ideas/swarm.md): una curva continua por variable, solo según el
@@ -330,9 +322,9 @@ static int xp_need(void) { int n = 5 + (int)(XP_STEP * (level - 1)), c = (int)XP
  * vida: igual hasta el min 2 (el arma inicial mata al básico de un golpe; si su vida
  * sube un poco, pide dos y el inicio se vuelve mucho más difícil); después
  * ln(x) = HP_A·t + HP_B·t² con t = m − 2: crece cada minuto un poco más que el anterior
- * (~x1,23 por minuto en el min 2, ~x1,45 en el min 12) */
+ * (~x1,54 por minuto en el min 2, ~x2,1 en el min 12; T5 de ideas/swarm.md) */
 /* no son const solo para que el simulador las cambie (SIM_CURVA) */
-static float HP_A = 0.207f, HP_B = 0.0082f;
+static float HP_A = 0.414f, HP_B = 0.0164f;
 static float hp_curve(float m) { float t = m > 2 ? m - 2 : 0; return expf(HP_A * t + HP_B * t * t); }
 /* velocidad: +SPD_K por minuto desde el min 4, pareja y sin tope */
 static float SPD_K = 0.045f;
@@ -344,10 +336,9 @@ static float resist(int type) { return type == EN_SLOW || type == EN_BOSS ? 0.5f
  * inicio, TAIL_K por minuto de partida (0,36 en el min 3, 1,2 en el 10, sin tope) */
 #define TAIL_K 0.12f
 /* matar da un respiro: el lugar de un enemigo muerto queda ocupado RESPAWN_S segundos
- * antes de que aparezca otro (0 = al instante, como hasta ahora; solo el simulador lo
- * cambia, SIM_REAPARECER). Sin esto, con el cupo lleno, cada muerto se repone al momento
- * por cualquier lado, también por delante. */
-static float RESPAWN_S = 0;
+ * antes de que aparezca otro (el simulador lo cambia, SIM_REAPARECER). Sin esto, con el
+ * cupo lleno, cada muerto se repone al momento por cualquier lado, también por delante. */
+static float RESPAWN_S = 8;
 static float ghost_t[128];
 static int ghost_n;
 static float tail_acc;
@@ -1352,12 +1343,13 @@ static void focus(int f) { focused = f; if (!f) pause_game(); widget_redraw(); }
 /* Una partida dura minutos: al cerrar (clic central, Ctrl+Alt+Q, apagar la PC) se guarda
  * y al reabrir queda en pausa. Todo lo que la partida necesita para seguir, en orden;
  * SAVE_VERSION sube si cambia la lista o un tipo. */
-#define SAVE_VERSION 3
+#define SAVE_VERSION 4
 #define SAVE_VARS(X) X(lvl) X(en) X(sh) X(gm) X(state) X(start_attack) X(unranked) \
     X(px) X(py) X(hp) X(invuln) X(game_t) X(spawn_acc) X(next_boss) X(ceil_t) \
     X(shot_cd) X(aura_cd) X(orb_ang) X(wave_cd) X(wave_t) X(t_fast) X(t_slow) X(next_form) \
     X(surge_end) X(calm_end) X(warn_t) X(warn_a) X(last_form) X(wave_id) X(level) X(xp) \
-    X(pending) X(level_t) X(card_item) X(card_n) X(tail_acc) X(bag) X(bag_n) X(last_kind)
+    X(pending) X(level_t) X(card_item) X(card_n) X(tail_acc) X(bag) X(bag_n) X(last_kind) \
+    X(ghost_t) X(ghost_n)
 #define SAVE_SIZE(v) + sizeof v
 enum { SAVE_BYTES = 0 SAVE_VARS(SAVE_SIZE) };
 /* fijo, no en la pila: un arreglo de más de 4 KB en la pila necesita el sondeo de pila
@@ -1387,6 +1379,8 @@ static int save_ok(void) {
         if (en[i].alive && (en[i].type < 0 || en[i].type >= EN_TYPES || en[i].kind < 0 || en[i].kind >= BK_COUNT
                             || !sane(en[i].x) || !sane(en[i].y))) return 0;
     if (bag_n < 0 || bag_n > BK_COUNT) return 0;
+    if (ghost_n < 0 || ghost_n > 128) return 0;
+    for (int i = 0; i < ghost_n; i++) if (!sane(ghost_t[i])) return 0;
     for (int i = 0; i < BK_COUNT; i++) if (bag[i] < 0 || bag[i] >= BK_COUNT) return 0;
     for (int i = 0; i < MAXP; i++) if (sh[i].alive && (!sane(sh[i].x) || !sane(sh[i].y))) return 0;
     for (int i = 0; i < MAXG; i++) if (gm[i].alive && (!sane(gm[i].x) || !sane(gm[i].y))) return 0;
