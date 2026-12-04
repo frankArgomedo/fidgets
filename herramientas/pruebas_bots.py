@@ -20,8 +20,9 @@ import buscar_estrategia as be
 # desde «pelear de cerca»; dura 13:20 (el de antes, 12:56)
 TECHO = ("l_horizon=0.3915,l_safe=38.35,l_danger=1.005,l_hit=18.76,l_jump=1412,l_gem=10.4,l_atk=6.148,"
          "l_orbit_d=114.6,l_orbit=3.932,l_tan=6.354,l_keep=0.07346,l_still=2.435,boss_w=19.67,gem_r=61,mass_r=206")
-TU = ("l_horizon=0.6465,l_safe=46.27,l_danger=0.4584,l_hit=3.167,l_jump=7462,l_gem=9.896,l_atk=6.991,"
-      "l_orbit_d=153.1,l_orbit=2.752,l_tan=0.7104,l_keep=0.0064,l_still=2.257,boss_w=27.74,gem_r=222.5,mass_r=202.1")
+# T7 (2026-12-04): buscado de nuevo con las 3 partidas de T6 que cuentan (--pesos dur=4); dura 7:15 (el de antes, 10:09)
+TU = ("l_horizon=0.6631,l_safe=25.98,l_danger=1.207,l_hit=2.554,l_jump=1160,l_gem=12.08,l_atk=5.029,"
+      "l_orbit_d=117.1,l_orbit=1.336,l_tan=3.244,l_keep=0.2009,l_still=2.199,boss_w=11.83,gem_r=147.4,mass_r=257.5")
 PERFECTO = ("l_horizon=0.3178,l_safe=84.98,l_danger=1.159,l_hit=9.8,l_jump=8387,l_gem=5.168,l_atk=6.537,"
             "l_orbit_d=46.3,l_orbit=1.633,l_tan=9.462,l_keep=3,l_still=-0.224,boss_w=3.796,gem_r=161.7,mass_r=186.1")
 # bot: (estrategia, límites humanos, partidas relativas: el perfecto decide en cada cuadro y es ~8 veces más lento)

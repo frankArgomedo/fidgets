@@ -1320,7 +1320,7 @@ búsquedas usaron tus tarjetas fijas, y el estudio sugiere una sola build domina
 | T4 | Ajustar hasta pasar los criterios del punto 6, con la búsqueda de builds (preferencias de tarjetas como parámetros de `buscar_estrategia.py`) | hecho: v9 (ver «T4» abajo), más reponer con 8 s y la curva nueva |
 | T5 | Recalibrar la curva de experiencia (techo a los ~9 min) | hecho: vida ×2,0, tope 60 (ver «T5» abajo) |
 | T6 | Llevarlo al juego y que lo juegues (lo que ningún bot reemplaza: si se siente bien) | hecho: en el juego y jugado (3 partidas que cuentan: 8:04, 6:37, 9:10; «en general bien») |
-| T7 | Rehacer los bots con las tarjetas nuevas: volver a buscar el techo y el «tú» (sus pesos se ajustaron con las tarjetas de hoy; el «tú» con tus trazas nuevas) y repetir las pruebas del paso 5 | en curso: techo hecho (13:20); **sigue: el «tú»** con tus 3 partidas (antes que la opción A de 6b, que se calibra con él); el paso 5 al final |
+| T7 | Rehacer los bots con las tarjetas nuevas: volver a buscar el techo y el «tú» (sus pesos se ajustaron con las tarjetas de hoy; el «tú» con tus trazas nuevas) y repetir las pruebas del paso 5 | en curso: techo hecho (13:20); «tú» hecho (7:15, con tus 3 partidas); el paso 5 al final |
 
 #### T1: fichas de las tarjetas (propuesta del 2026-12-03, falta que decidas)
 Los números son de partida: los fija T4 con el simulador. Lo que se decide aquí es qué
@@ -1824,6 +1824,43 @@ Para T6: v9, `SIM_REAPARECER=8` y `SIM_CURVA=hp_a=0.414,hp_b=0.0164,xp_cap=60`.
 
   - Falta decidir la velocidad para quien esquiva poco: con la opción A, tomarla primero
     le cuesta 19 % (con el «tú», 98 %: es la carta del que esquiva).
+  - Todo lo de la opción A se midió con el «tú» de antes (10:09 con el juego de hoy);
+    hay que repetirlo con el nuevo (abajo).
+- **El «tú» nuevo** (2026-12-04): `buscar_estrategia.py --objetivo parecido` con tus 3
+  partidas que cuentan (las 2.ª–4.ª de `swarm_trazas_t6.txt`), límites `lag=200,jump=150`,
+  50 generaciones (~20 min cada búsqueda). Tus medidas: duración 8:04 (mediana de 3),
+  build en 1 de 3 (7:49), grupo a 39/59/79 px, 160 cambios de teclas/min (antes 104),
+  37 inversiones del giro/min (antes 16), 1,9 golpes/min (antes 3,1), saltador 11 % de
+  los golpes y embestidor 0 %.
+
+  | Búsqueda | Diferencia | Mediana (336 partidas) |
+  |---|---|---|
+  | el «tú» de antes, tal cual | 1,33 | 10:09 |
+  | a: desde el de antes (mejor vista) | 0,32 | 6:24 |
+  | b: desde los pesos por defecto | 0,40 | 6:49 |
+  | **c: desde a, con la duración ×4** (`--pesos dur=4`, opción nueva; estimación) | **0,35** | **7:15** |
+
+  - a y b se parecen en cómo te mueves pero duran ~1:30 menos: con 3 partidas la
+    duración pesaba como cada una de las otras 19 medidas. c casi no pierde parecido y
+    queda a −0,6 tolerancias (~50 s) de tu mediana, dentro del ruido de 3 partidas
+    (6:37–9:10). **El «tú» es c** (en `pruebas_bots.py`):
+    `l_horizon=0.6631,l_safe=25.98,l_danger=1.207,l_hit=2.554,l_jump=1160,l_gem=12.08,l_atk=5.029,l_orbit_d=117.1,l_orbit=1.336,l_tan=3.244,l_keep=0.2009,l_still=2.199,boss_w=11.83,gem_r=147.4,mass_r=257.5`
+  - Con el juego de hoy (336 partidas):
+
+    | | Tarjetas del bot | Plan vida, velocidad, cadencia, armadura |
+    |---|---|---|
+    | «tú» nuevo | 7:15 (p25–p75 6:15–8:12), build 15 % | 7:23 (6:24–8:45), build 15 % |
+    | típico nuevo (misma estrategia, sus límites) | 6:18, build 3 % | 6:34, build 3 % |
+    | «tú» de antes | 10:09, build 62 % | 10:43, build 52 % |
+    | típico de antes | 7:09, build 13 % | 7:22, build 7 % |
+
+  - Qué cambió en los pesos respecto al «tú» de antes: menos peso a apartarse del jefe
+    (`boss_w` 12 contra 28), algo más a las gemas cercanas, mucho más cambio de teclas.
+    El saltador al morir baja a 60–73 % (antes 85–95 %): mueres antes, a menudo con el
+    primero o sin él.
+  - Ojo: el «tú» y el típico duran ahora ~3 min menos que con el de antes; todo lo que se
+    calibró con el «tú» de antes (la opción A, el típico de los criterios) hay que
+    repetirlo con este.
 
 **Resuelto en T4:** quedan las 10 (4 ataques; daño, cadencia, área, velocidad, vida y
 armadura). Área se ganó su lugar con órbita y aura (build del tanque), la armadura con
@@ -1844,7 +1881,7 @@ También se puede probar agregar.
 | 4 | Techo humano | hecho: 13:35 con 200 ms (150 ms igual, 250 ms 9:22); reflejos perfectos 17:33 |
 | 5 | Repetir las pruebas de jefes y de la partida con los tres | hecho (ver «Paso 5»), más el «Estudio de las tarjetas» |
 | 6a | Cierre de las ~12 min | **decidido: se queda** (funciona con los tres jugadores) |
-| 6b | Saltador (y los jefes) | en curso. Medido (T7): desde el 2.º jefe, de cualquier tipo, casi nadie lo mata (su vida sigue la curva) y el saltador está en ~95 % de las muertes. **Decidido: opción A, que los jefes se puedan matar**: probada en el simulador (jefes con la mitad de la curva, daño de los enemigos solo al final, `dmg_b` 0,00536); el «tú» pasa los criterios, el típico falla en velocidad primero (81 %). Falta: recalibrarla con el «tú» nuevo, intentar ajustar la velocidad (si no, se acepta como situacional), acercar el saltador al embestidor y llevarla al juego |
+| 6b | Saltador (y los jefes) | en curso. Medido (T7): desde el 2.º jefe, de cualquier tipo, casi nadie lo mata (su vida sigue la curva) y el saltador está en ~95 % de las muertes. **Decidido: opción A, que los jefes se puedan matar**: probada en el simulador (jefes con la mitad de la curva, daño de los enemigos solo al final, `dmg_b` 0,00536); el «tú» pasa los criterios, el típico falla en velocidad primero (81 %). Falta: recalibrarla con el «tú» nuevo (ya buscado: dura 7:15, el de antes 10:09), intentar ajustar la velocidad (si no, se acepta como situacional), acercar el saltador al embestidor y llevarla al juego |
 | 6c | Tarjetas (y experiencia) | **rehacerlas**: ver «Rehacer las tarjetas»; T1–T6 hechos, T7 en curso |
 | 7 | Vórtice | falta (probado con los mismos bots, después de 6) |
 
@@ -1854,7 +1891,7 @@ También se puede probar agregar.
   nuevas, la curva de T5 y la reposición con 8 s. La opción A de 6b todavía es solo del
   simulador (`BOSS_A`, `BOSS_B` existen en `swarm.c` pero valen lo de siempre).
 - **Orden de lo que sigue** (2026-12-04): 1) recalibrar el «tú» con tus 3 partidas
-  nuevas; 2) recalibrar la opción A con él (daño final y criterios); 3) intentar ajustar
+  nuevas (hecho: 7:15); 2) recalibrar la opción A con él (daño final y criterios); 3) intentar ajustar
   la velocidad para quien esquiva poco (si no, situacional); 4) acercar el saltador al
   embestidor; 5) llevar la opción A al juego y jugarla (si cambia algo, rehacer el
   techo); 6) repetir las pruebas del paso 5; 7) vórtice; al final, limpieza.

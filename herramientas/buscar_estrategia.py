@@ -238,7 +238,14 @@ def main():
     ap.add_argument("--espacio", choices=("movimiento", "tarjetas"), default="movimiento")
     ap.add_argument("--tarjetas", default="")
     ap.add_argument("--reaparecer", default="")
+    ap.add_argument("--pesos", default="", help="con --objetivo parecido: «dur=4,techo=2» cambia el peso de esas medidas de SIMIL")
     a = ap.parse_args()
+    if a.pesos:
+        w_new = parse_kv(a.pesos)
+        unknown = set(w_new) - {m for m, *_ in SIMIL}
+        if unknown:
+            sys.exit("--pesos: no conozco " + ", ".join(sorted(unknown)))
+        SIMIL[:] = [(m, tol, w_new.get(m, wt)) for m, tol, wt in SIMIL]
     global SPACE
     if a.espacio == "tarjetas":
         SPACE = CARD_SPACE
@@ -320,7 +327,7 @@ def main():
                  "desde": fmt(start) + ("," + fixed if fixed else "")}
         if simil:   # parecido con partidas nuevas: 4 x 12 por ataque cada una
             with open(os.path.join(a.salida, "mejor.txt"), "w", encoding="utf-8") as f:
-                f.write(f"objetivo: parecido con {a.trazas}\nhumano: {a.humano}\ndesde: {a.desde}\nfijos: {a.fijos}\n")
+                f.write(f"objetivo: parecido con {a.trazas}\nhumano: {a.humano}\ndesde: {a.desde}\nfijos: {a.fijos}\npesos: {a.pesos}\n")
                 f.write("tus medidas: " + ", ".join(f"{k}={v:.3g}" for k, v in you.items()) + "\n")
                 for name, s in cands.items():   # todas con las mismas partidas
                     r, z = evaluate_simil(pool, sims, [s], 48, 90000, you, tmp)
