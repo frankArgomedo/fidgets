@@ -615,6 +615,10 @@ static int boss_hits[BK_COUNT];
  * cuántas partidas terminaron con un golpe suyo; muertes por lo demás */
 static int boss_born[BK_COUNT], boss_dead[BK_COUNT], kill_by[BK_COUNT + 1];
 static float boss_life[BK_COUNT];
+/* por partida (FIN): qué parte del daño recibido llegó con un saltador en juego (sus
+ * golpes y los de los demás) y si había uno al morir; lo mismo que se mide en tus trazas */
+static float run_jump_dmg;
+static int run_jump_death;
 
 /* un paso del bot antes de cada paso del juego: avisos, distracciones, decidir cada
  * REACT pasos y la reacción simple (lo decidido espera HU.lag en una cola antes de
@@ -648,7 +652,8 @@ static Run play(int attack) {
     wander = frand() * 6.28f;
     begin(attack);
     int was[MAXE] = { 0 }, kind_of[MAXE] = { 0 }, last_src = BK_COUNT;
-    float born[MAXE] = { 0 };
+    float born[MAXE] = { 0 }, dmg_run = 0, dmg_jump = 0;
+    int jump_now = 0;
     bot_reset();
     while (state != RESULT && game_t < MAX_T) {
         if (state == CARDS) {
@@ -669,6 +674,8 @@ static Run play(int attack) {
         for (int k = 0; k < BK_COUNT; k++) if (boss[k]) boss_time[k] += DT;
         if (hp < hp0) { dmg_all += hp0 - hp; if (touch >= 0) { dmg_boss[touch] += hp0 - hp; boss_hits[touch]++; } }
         if (hp < hp0) last_src = touch >= 0 ? touch : BK_COUNT;
+        jump_now = boss[BK_JUMP];
+        if (hp < hp0) { dmg_run += hp0 - hp; if (jump_now) dmg_jump += hp0 - hp; }
         for (int i = 0; i < MAXE; i++) {
             int now = en[i].alive && en[i].type == EN_BOSS;
             if (now && !was[i]) { born[i] = game_t; kind_of[i] = en[i].kind; boss_born[en[i].kind]++; }
@@ -681,6 +688,8 @@ static Run play(int attack) {
     }
     if (state == RESULT) kill_by[last_src]++;
     else trace_write();   /* cortada a los 30 min: game_over no la grabó */
+    run_jump_dmg = dmg_run > 0 ? dmg_jump / dmg_run : 0;
+    run_jump_death = state == RESULT && jump_now;
     r.tcap = ceil_t;   /* el techo real: todo al máximo (deal_cards lo marca) */
     r.end = game_t;
     r.level = level;
@@ -906,7 +915,8 @@ int main(int argc, char **argv) {
                                            "que arrastra al grupo (build de velocidad y vida)",
                                            "que mira adelante (pesos l_*, tarjetas como el que arrastra)" };
     static float all_end[4 * 1000], all_cap[4 * 1000];
-    static int all_atk[4 * 1000];
+    static int all_atk[4 * 1000], all_jdeath[4 * 1000];
+    static float all_jdmg[4 * 1000];
     for (bot_mode = 0; bot_mode < BOT_COUNT; bot_mode++) {
         if (only && only != bot_mode + 1) continue;
         int na = 0, g;
@@ -920,7 +930,7 @@ int main(int argc, char **argv) {
                 Run r = play(a);
                 end[i] = r.end; t2[i] = r.t2; t5[i] = r.t5; t15[i] = r.t15; tc[i] = r.tcap; lv[i] = (float)r.level;
                 after[i] = r.tcap >= 0 && r.end < MAX_T ? r.end - r.tcap : -1;   /* cuánto dura tras el techo */
-                all_cap[na] = r.tcap; all_atk[na] = a;
+                all_cap[na] = r.tcap; all_atk[na] = a; all_jdmg[na] = run_jump_dmg; all_jdeath[na] = run_jump_death;
                 all_end[na++] = r.end;
             }
             char b[5][8], m2[8], m5[8], m15[8], mc[8], ma[8];
@@ -943,7 +953,7 @@ int main(int argc, char **argv) {
                pct(all_end, na, 0.25f, &g), pct(all_end, na, 0.5f, &g), pct(all_end, na, 0.75f, &g), pct(all_end, na, 0.9f, &g),
                na ? sum / na : 0);
         if (GetEnvironmentVariableA("SIM_LISTA", NULL, 0) > 0)   /* cada partida (pruebas_bots.py junta varios procesos) */
-            for (int i = 0; i < na; i++) printf("FIN %.1f %.1f %d\n", all_end[i], all_cap[i], all_atk[i]);
+            for (int i = 0; i < na; i++) printf("FIN %.1f %.1f %d %.3f %d\n", all_end[i], all_cap[i], all_atk[i], all_jdmg[i], all_jdeath[i]);
         static const char *const KN[BK_COUNT] = { "embestida", "salto" };
         int deaths = 0;
         for (int k = 0; k <= BK_COUNT; k++) deaths += kill_by[k];

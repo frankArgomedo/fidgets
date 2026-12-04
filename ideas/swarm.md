@@ -1734,6 +1734,31 @@ Para T6: v9, `SIM_REAPARECER=8` y `SIM_CURVA=hp_a=0.414,hp_b=0.0164,xp_cap=60`.
   que cuenta: 8:04, muerte por el saltador. El registro ahora anota cada tarjeta
   ofrecida y la elegida; una partida cortada a las 6:26 (se cerró Claude, que la había
   abierto) mostró la vida ofrecida 8 veces en 24 subidas.
+- Tus partidas que cuentan (2026-12-04): 8:04, 6:37 y 9:10. En las tres moriste con el
+  saltador en juego, pero **sus golpes directos fueron pocos**: 2 al final de la de
+  8:04 (con el último), ninguno en la de 6:37 y 2 de 12 en la de 9:10; el resto, enemigos
+  comunes. Es lo que ya se había visto: su peligro es a dónde te obliga a ir (contra la
+  masa), no el aplastón. Con su caída **quedas fuera del círculo el 96 %** (tus trazas
+  viejas, 94 %) y reaccionas en 180 ms (antes 190): esquivarlo no se te da peor que antes.
+  Para comparar con los bots falta medir lo mismo en ellos (cuántas muertes llegan con el
+  saltador en juego, no solo su golpe final, que es 25–32 %).
+- **Medido en los bots** (`FIN` ahora trae la parte del daño recibido con un saltador en
+  juego y si había uno al morir; 336 partidas, juego de hoy):
+
+  | | Saltador al morir | Daño con saltador en juego |
+  |---|---|---|
+  | techo | 98 % | 85 % |
+  | «tú» | 95 % (87 % en las que terminan entre el min 6 y el 10) | 76 % (72 %) |
+  | típico | 80 % | 56 % |
+  | tus 3 partidas | 3 de 3 | 94, 38 y 55 % |
+
+  **No es algo tuyo: el saltador está en casi todas las muertes de todos.** Tampoco es
+  por la vida ×2,0 de T5: con la curva de antes de T4, el «tú» muere con saltador en
+  juego el 93 % (mata al 65 % de los saltadores en 71 s; hoy al 43 % en 101 s). Que
+  esté presente no dice que sea la causa (los golpes son sobre todo de la masa), pero
+  el saltador es, de hecho, el que acompaña el cierre. Va para 6b: ¿está bien que el
+  cierre llegue casi siempre con él? (Las trazas viejas no sirven para comparar: dos de
+  las partidas completas no registran ningún salto.)
 
 **Resuelto en T4:** quedan las 10 (4 ataques; daño, cadencia, área, velocidad, vida y
 armadura). Área se ganó su lugar con órbita y aura (build del tanque), la armadura con
