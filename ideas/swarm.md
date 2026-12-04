@@ -1909,6 +1909,32 @@ Para T6: v9, `SIM_REAPARECER=8` y `SIM_CURVA=hp_a=0.414,hp_b=0.0164,xp_cap=60`.
     retrasar vida y armadura). El juego de hoy ya no pasa los criterios con los bots
     nuevos; la opción A no lo empeora en nada más que en eso.
   - Lo demás pasa con margen; con el plan sin velocidad, «al azar» queda en 60–65 %.
+- **Paso 3: ¿se puede arreglar la velocidad?** (2026-12-04, con la opción A). Subirla
+  empeora: velocidad primero pasa a 73–76 % con cada subida ×1,5 y a 69–74 % con ×2
+  (hoy 76–77 %). Duración (mediana, 336 partidas) según cuánto da la tarjeta, con dos
+  planes (vida o velocidad primero, luego cadencia y armadura):
+
+  | Velocidad (nivel 0 → 5) | Techo | «Tú» | Típico |
+  |---|---|---|---|
+  | sin efecto (70 siempre) | 8:11 / 8:05 | 6:59 / 6:37 | 6:23 / 6:09 |
+  | ×0,5 (70 → 84) | 9:41 / 9:32 | 7:12 / 6:52 | 6:28 / 5:58 |
+  | **hoy (70 → 98)** | **13:21 / 13:36** | **7:21 / 6:59** | **6:39 / 6:11** |
+  | ×1,5 (70 → 112) | 14:51 / 14:44 | 7:06 / 6:24 | 6:31 / 5:59 |
+  | ×2 (70 → 126) | 14:43 / 14:42 | 6:53 / 6:12 | 6:27 / 5:49 |
+  | base 85 (85 → 113) | 14:39 / 14:30 | 7:01 / 6:31 | 6:33 / 5:46 |
+
+  - **La velocidad es la carta del que esquiva bien:** al techo le vale ~5 min (sin
+    ella, 8:11); al «tú» y al típico, 15–20 s, y más velocidad los empeora (con su
+    reacción, cada decisión los lleva más lejos, contra la masa). Subirla solo infla el
+    techo (~14:45, rompe el cierre) y no ayuda a quien esquiva poco; bajarla hunde al
+    techo sin ayudar a nadie.
+  - Ninguna versión de la tarjeta sirve a todos: no hay número que la arregle.
+  - Tus partidas no lo deciden: la de 9:10 llevaba velocidad 5, la de 6:37 velocidad 3
+    y la de 8:04 ninguna.
+  - **Decidido (2026-12-04): la velocidad queda como está, situacional.** Es la carta
+    del que esquiva bien; quien esquiva poco toma daño. El criterio «cada pasiva
+    primero» no se le exige a la velocidad con los bots que esquivan poco (sí con el
+    techo).
 
 **Resuelto en T4:** quedan las 10 (4 ataques; daño, cadencia, área, velocidad, vida y
 armadura). Área se ganó su lugar con órbita y aura (build del tanque), la armadura con
@@ -1929,7 +1955,7 @@ También se puede probar agregar.
 | 4 | Techo humano | hecho: 13:35 con 200 ms (150 ms igual, 250 ms 9:22); reflejos perfectos 17:33 |
 | 5 | Repetir las pruebas de jefes y de la partida con los tres | hecho (ver «Paso 5»), más el «Estudio de las tarjetas» |
 | 6a | Cierre de las ~12 min | **decidido: se queda** (funciona con los tres jugadores) |
-| 6b | Saltador (y los jefes) | en curso. Medido (T7): desde el 2.º jefe, de cualquier tipo, casi nadie lo mata (su vida sigue la curva) y el saltador está en ~95 % de las muertes. **Decidido: opción A, que los jefes se puedan matar**: probada en el simulador (jefes con la mitad de la curva, daño de los enemigos solo al final, `dmg_b` 0,00536); el «tú» pasa los criterios, el típico falla en velocidad primero (81 %). Recalibrada con el «tú» nuevo (2026-12-04: `dmg_b` 0,00589; el «tú» sigue en 7:19; meta de ~8 min decidida). Con el «tú» nuevo la velocidad es la carta floja para todos (77 % primero con la opción A). Falta: ajustar la velocidad, acercar el saltador al embestidor y llevarla al juego |
+| 6b | Saltador (y los jefes) | en curso. Medido (T7): desde el 2.º jefe, de cualquier tipo, casi nadie lo mata (su vida sigue la curva) y el saltador está en ~95 % de las muertes. **Decidido: opción A, que los jefes se puedan matar**: probada en el simulador (jefes con la mitad de la curva, daño de los enemigos solo al final, `dmg_b` 0,00536); el «tú» pasa los criterios, el típico falla en velocidad primero (81 %). Recalibrada con el «tú» nuevo (2026-12-04: `dmg_b` 0,00589; el «tú» sigue en 7:19; meta de ~8 min decidida). La velocidad queda situacional (decidido 2026-12-04: ningún número la arregla; vale ~5 min al techo y 15–20 s a los demás). Falta: acercar el saltador al embestidor y llevarla al juego |
 | 6c | Tarjetas (y experiencia) | **rehacerlas**: ver «Rehacer las tarjetas»; T1–T6 hechos, T7 en curso |
 | 7 | Vórtice | falta (probado con los mismos bots, después de 6) |
 
@@ -1939,8 +1965,8 @@ También se puede probar agregar.
   nuevas, la curva de T5 y la reposición con 8 s. La opción A de 6b todavía es solo del
   simulador (`BOSS_A`, `BOSS_B` existen en `swarm.c` pero valen lo de siempre).
 - **Orden de lo que sigue** (2026-12-04): 1) recalibrar el «tú» con tus 3 partidas
-  nuevas (hecho: 7:15); 2) recalibrar la opción A con él (hecho: `dmg_b` 0,00589); 3) ajustar
-  la velocidad, que con el «tú» nuevo es la carta floja para todos; 4) acercar el saltador al
+  nuevas (hecho: 7:15); 2) recalibrar la opción A con él (hecho: `dmg_b` 0,00589); 3) la velocidad
+  (hecho: queda situacional); 4) acercar el saltador al
   embestidor; 5) llevar la opción A al juego y jugarla (si cambia algo, rehacer el
   techo); 6) repetir las pruebas del paso 5; 7) vórtice; al final, limpieza.
 - Tus partidas: abrir swarm desde una ventana propia de PowerShell con `SWARM_TRACE` y
