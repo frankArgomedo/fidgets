@@ -11,7 +11,7 @@ procesos y semillas en todas, y compara promedios:
 La quinta (varias builds buenas) la mide la búsqueda de builds.
 
 Uso: python herramientas/criterios.py --salida carpeta [--tarjetas "SIM_TARJETAS"]
-     [--reaparecer 0] [--curva "SIM_CURVA"] [--pasivas speed,health,rate,dmg] [--bots tu,tipico] [--partidas 6]
+     [--reaparecer 0] [--curva "SIM_CURVA"] [--saltador 0.85] [--pasivas speed,health,rate,dmg] [--bots tu,tipico] [--partidas 6]
 """
 import argparse, os, statistics as st, subprocess, sys
 from concurrent.futures import ThreadPoolExecutor
@@ -52,6 +52,7 @@ def main():
     ap.add_argument("--tarjetas", default="")
     ap.add_argument("--reaparecer", default="0")
     ap.add_argument("--curva", default="")
+    ap.add_argument("--saltador", default="", help="SIM_SALTADOR_VIDA (vida relativa del saltador)")
     ap.add_argument("--pasivas", default="speed,health,rate,dmg")
     ap.add_argument("--bots", default="tu,tipico")
     ap.add_argument("--partidas", type=int, default=6)
@@ -70,7 +71,9 @@ def main():
     passives = [p for p in PASSIVES if p not in off]
     spare = [p for p in passives if p not in plan]   # para reemplazar una del plan
     base_env = {"SIM_TARJETAS": a.tarjetas, "SIM_REAPARECER": a.reaparecer, "SIM_PASIVAS": ",".join(plan), "SIM_CURVA": a.curva}
-    say(f"tarjetas: {a.tarjetas or '(las de hoy)'}; reponer: {a.reaparecer} s; curva: {a.curva or '(la de hoy)'}; "
+    if a.saltador:
+        base_env["SIM_SALTADOR_VIDA"] = a.saltador
+    say(f"tarjetas: {a.tarjetas or '(las de hoy)'}; reponer: {a.reaparecer} s; curva: {a.curva or '(la de hoy)'}; saltador: {a.saltador or '(el de hoy)'}; "
         f"plan: {', '.join(NAMES[p] for p in plan)}")
     say(f"{PROCS * a.partidas * 4} partidas por prueba; promedio (mediana)")
     ok_all = True

@@ -1935,6 +1935,33 @@ Para T6: v9, `SIM_REAPARECER=8` y `SIM_CURVA=hp_a=0.414,hp_b=0.0164,xp_cap=60`.
     del que esquiva bien; quien esquiva poco toma daño. El criterio «cada pasiva
     primero» no se le exige a la velocidad con los bots que esquivan poco (sí con el
     techo).
+- **Paso 4: el saltador como el embestidor** (2026-12-04, con la opción A; 1008
+  partidas por bot; qué parte de los que salen se mata, y en cuánto):
+
+  | Vida del saltador | «Tú»: emb 1.º / salt 1.º | «Tú»: emb 2.º / salt 2.º | Techo: emb 2.º / salt 2.º | Típico: emb 1.º / salt 1.º |
+  |---|---|---|---|---|
+  | 0,85 (hoy) | 92 % 26 s / 77 % 29 s | 55 % / **22 %** | 93 % / 78 % | 91 % / 55 % |
+  | 0,6 | 94 % / 85 % 22 s | 52 % / 32 % | 93 % / 87 % | 90 % / 71 % |
+  | **0,5** | 94 % / 87 % 19 s | 52 % / **43 %** | 94 % / **92 %** | 89 % / 74 % |
+  | 0,4 | 96 % / 91 % 16 s | 53 % / 45 % | 94 % / 94 % | 91 % / 82 % |
+
+  - El saltador no aguanta más que el embestidor (con 0,85 ya se mata en ~29 s contra
+    26): **es más peligroso por segundo de pelea** (sus saltos te llevan contra la
+    masa). Para que se mate tan seguido como el embestidor tiene que durar menos.
+  - **0,5 (la mitad de vida que el embestidor):** el techo los mata igual (92 contra
+    94 %), el «tú» se acerca (43 contra 52 % en el 2.º; 87 contra 94 % en el 1.º); el
+    típico sigue más atrás (74 contra 89 % en el 1.º). 0,4 empareja algo más, pero se
+    mata en 16 s, menos de dos tercios del embestidor.
+  - Con 0,5 el «tú» duraba 7:35: el daño del final sube a **`dmg_b` 0,00768** (búsqueda
+    con 1008 partidas; la duración casi no se mueve entre 0,0068 y 0,0085) y queda en
+    7:16; techo 13:20, típico 6:35. Saltador al morir: «tú» 33 % (hoy 73 %), techo 69 %
+    (hoy 98 %).
+  - Criterios (`criterios.py --saltador 0.5`, opción nueva; la velocidad no cuenta):
+    el «tú» con su mejor plan (vida, daño, cadencia, armadura; 9:02) pasa todo; el
+    típico pasa todo salvo armadura primero, en el borde (84 %; sin el cambio del
+    saltador, 85 %).
+  - **La opción A queda:** jefes con la mitad de la curva (`boss_a` 0,207, `boss_b`
+    0,0082), saltador 0,5, `dmg_b` 0,00768 (`dmg_a` como hoy).
 
 **Resuelto en T4:** quedan las 10 (4 ataques; daño, cadencia, área, velocidad, vida y
 armadura). Área se ganó su lugar con órbita y aura (build del tanque), la armadura con
@@ -1955,7 +1982,7 @@ También se puede probar agregar.
 | 4 | Techo humano | hecho: 13:35 con 200 ms (150 ms igual, 250 ms 9:22); reflejos perfectos 17:33 |
 | 5 | Repetir las pruebas de jefes y de la partida con los tres | hecho (ver «Paso 5»), más el «Estudio de las tarjetas» |
 | 6a | Cierre de las ~12 min | **decidido: se queda** (funciona con los tres jugadores) |
-| 6b | Saltador (y los jefes) | en curso. Medido (T7): desde el 2.º jefe, de cualquier tipo, casi nadie lo mata (su vida sigue la curva) y el saltador está en ~95 % de las muertes. **Decidido: opción A, que los jefes se puedan matar**: probada en el simulador (jefes con la mitad de la curva, daño de los enemigos solo al final, `dmg_b` 0,00536); el «tú» pasa los criterios, el típico falla en velocidad primero (81 %). Recalibrada con el «tú» nuevo (2026-12-04: `dmg_b` 0,00589; el «tú» sigue en 7:19; meta de ~8 min decidida). La velocidad queda situacional (decidido 2026-12-04: ningún número la arregla; vale ~5 min al techo y 15–20 s a los demás). Falta: acercar el saltador al embestidor y llevarla al juego |
+| 6b | Saltador (y los jefes) | en curso. Medido (T7): desde el 2.º jefe, de cualquier tipo, casi nadie lo mata (su vida sigue la curva) y el saltador está en ~95 % de las muertes. **Decidido: opción A, que los jefes se puedan matar**: probada en el simulador (jefes con la mitad de la curva, daño de los enemigos solo al final, `dmg_b` 0,00536); el «tú» pasa los criterios, el típico falla en velocidad primero (81 %). Recalibrada con el «tú» nuevo (2026-12-04: `dmg_b` 0,00589; el «tú» sigue en 7:19; meta de ~8 min decidida). La velocidad queda situacional (decidido 2026-12-04: ningún número la arregla; vale ~5 min al techo y 15–20 s a los demás). Saltador con la mitad de vida (0,5) y `dmg_b` 0,00768: el techo mata al 2.º saltador como al 2.º embestidor, el «tú» casi. Falta: llevarla al juego |
 | 6c | Tarjetas (y experiencia) | **rehacerlas**: ver «Rehacer las tarjetas»; T1–T6 hechos, T7 en curso |
 | 7 | Vórtice | falta (probado con los mismos bots, después de 6) |
 
@@ -1967,7 +1994,7 @@ También se puede probar agregar.
 - **Orden de lo que sigue** (2026-12-04): 1) recalibrar el «tú» con tus 3 partidas
   nuevas (hecho: 7:15); 2) recalibrar la opción A con él (hecho: `dmg_b` 0,00589); 3) la velocidad
   (hecho: queda situacional); 4) acercar el saltador al
-  embestidor; 5) llevar la opción A al juego y jugarla (si cambia algo, rehacer el
+  embestidor (hecho: vida 0,5, `dmg_b` 0,00768); 5) llevar la opción A al juego y jugarla (si cambia algo, rehacer el
   techo); 6) repetir las pruebas del paso 5; 7) vórtice; al final, limpieza.
 - Tus partidas: abrir swarm desde una ventana propia de PowerShell con `SWARM_TRACE` y
   `SWARM_LOG` (`swarm_trazas_t6.txt`, `swarm_partidas_t6.txt`); si lo abre Claude, se
