@@ -1318,7 +1318,7 @@ búsquedas usaron tus tarjetas fijas, y el estudio sugiere una sola build domina
 | T2 | Medir cuánto vale cada nivel de cada tarjeta actual (punto de partida) | hecho (ver «T2» abajo) |
 | T3 | Tarjetas ajustables desde el simulador sin recompilar (sus números como perillas) | hecho (ver «T3» abajo) |
 | T4 | Ajustar hasta pasar los criterios del punto 6, con la búsqueda de builds (preferencias de tarjetas como parámetros de `buscar_estrategia.py`) | hecho: v9 (ver «T4» abajo), más reponer con 8 s y la curva nueva |
-| T5 | Recalibrar la curva de experiencia (techo a los ~9 min) | falta |
+| T5 | Recalibrar la curva de experiencia (techo a los ~9 min) | hecho: vida ×2,0, tope 60 (ver «T5» abajo) |
 | T6 | Llevarlo al juego y que lo juegues (lo que ningún bot reemplaza: si se siente bien) | falta |
 | T7 | Rehacer los bots con las tarjetas nuevas: volver a buscar el techo y el «tú» (sus pesos se ajustaron con las tarjetas de hoy; el «tú» con tus trazas nuevas) y repetir las pruebas del paso 5 | falta |
 
@@ -1657,14 +1657,46 @@ evaluada con 768 partidas nuevas). Desde tres puntos de partida distintos:
 
 - Quinto criterio (varias builds buenas): sí, tres builds distintas dentro de ~2 %
   (con v8; las pasivas que se dejan fuera cambian según el estilo).
-- Pendiente para T5: con v9 el «tú» dura algo más que su objetivo (mediana 11:45; tus
-  partidas 10:49): afinar la curva (×1,75 → ~×1,85) al recalibrar.
+- Con v9 el «tú» duraba más que su objetivo (mediana 11:45; tus partidas 10:49): lo
+  resolvió T5.
 
 v9 = v7 con `armor=0,0,0,0,0,0;armor_pct=0,0.12,0.22,0.30,0.37,0.43` y
 `dmg=1,1.2,1.36,1.5,1.62,1.72`.
 
 En el código: `HP_A`, `HP_B`, `DMG_A`, `DMG_B`, `SPD_K`, `XP_STEP` y `XP_CAP` dejaron
 de ser constantes (`SIM_CURVA`); el juego sigue con los valores de antes hasta T6.
+
+#### T5: la curva con v9 (2026-12-04)
+- **Vida de los enemigos ×2,0** (`hp_a=0.414,hp_b=0.0164`; antes ×1,75, se estimaba
+  ~×1,85): buscada para que el «tú» con el plan vuelva a la mediana de tus partidas
+  (10:43; tus 10:49). Tope de experiencia 60, igual. Con v9, 8 s y 336 partidas:
+
+  | Tope de experiencia | Techo | «Tú» | Típico | Build completa (techo / «tú» / típico) |
+  |---|---|---|---|---|
+  | 50 | 14:04 | 11:28 | 8:28 | 96 % a los 7:50 / 89 % 8:05 / 49 % 8:06 |
+  | **60** | **13:49** | **10:43** | **7:22** | **87 % a los 9:16** / 52 % 9:42 / 7 % 9:33 |
+  | 70 | 13:11 | 9:53 | 7:02 | 44 % a los 11:23 / 4 % 11:03 / 0 % |
+
+  (medianas). Con 60 el techo completa la build hacia los ~9 min, que era el objetivo;
+  más vida retrasa la experiencia (se mata menos), por eso pasó de 8:20 a 9:16 sin
+  tocar el tope. Al azar: techo 6:54, «tú» 6:22, típico 5:07.
+- **Criterios con la curva nueva: pasan los cuatro.** El típico con el plan del «tú»
+  (vida, velocidad, cadencia, armadura) quedaba en 72 % al azar (hace falta ≤ 70), pero
+  ese no es su plan: sin velocidad dura 108 %. Con el suyo (vida, daño, cadencia,
+  armadura):
+
+  | | «Tú» | Típico (su plan) |
+  |---|---|---|
+  | con el plan | 10:11 (10:43) | 7:44 (8:08) |
+  | inicios | 87 % | 90 % |
+  | al azar | 65 % | 68 % |
+  | peor pasiva primero | área 90 % | armadura 86 % |
+  | peor «sin» | vida y disparo 85 % | disparo 82 % |
+
+- Que cada estilo tenga su plan (el que esquiva toma velocidad; el que no, daño) es lo
+  que pedía «situacional».
+
+Para T6: v9, `SIM_REAPARECER=8` y `SIM_CURVA=hp_a=0.414,hp_b=0.0164,xp_cap=60`.
 
 **Resuelto en T4:** quedan las 10 (4 ataques; daño, cadencia, área, velocidad, vida y
 armadura). Área se ganó su lugar con órbita y aura (build del tanque), la armadura con
