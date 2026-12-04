@@ -653,7 +653,10 @@ static Run play(int attack) {
     begin(attack);
     int was[MAXE] = { 0 }, kind_of[MAXE] = { 0 }, last_src = BK_COUNT;
     float born[MAXE] = { 0 }, dmg_run = 0, dmg_jump = 0;
-    int jump_now = 0;
+    int jump_now = 0, boss_n[BK_COUNT] = { 0 }, ord[MAXE] = { 0 };
+    /* con SIM_LISTA, una línea por jefe: «JEFE tipo orden segundo_en_que_sale segundo_final
+     * muerto» (tipo 0 embestidor, 1 saltador; muerto 0 = seguía al terminar la partida) */
+    int list = GetEnvironmentVariableA("SIM_LISTA", NULL, 0) > 0;
     bot_reset();
     while (state != RESULT && game_t < MAX_T) {
         if (state == CARDS) {
@@ -678,8 +681,11 @@ static Run play(int attack) {
         if (hp < hp0) { dmg_run += hp0 - hp; if (jump_now) dmg_jump += hp0 - hp; }
         for (int i = 0; i < MAXE; i++) {
             int now = en[i].alive && en[i].type == EN_BOSS;
-            if (now && !was[i]) { born[i] = game_t; kind_of[i] = en[i].kind; boss_born[en[i].kind]++; }
-            if (!now && was[i] && state != RESULT) { boss_dead[kind_of[i]]++; boss_life[kind_of[i]] += game_t - born[i]; }
+            if (now && !was[i]) { born[i] = game_t; kind_of[i] = en[i].kind; boss_born[en[i].kind]++; ord[i] = ++boss_n[en[i].kind]; }
+            if (!now && was[i] && state != RESULT) {
+                boss_dead[kind_of[i]]++; boss_life[kind_of[i]] += game_t - born[i];
+                if (list) printf("JEFE %d %d %.0f %.0f 1\n", kind_of[i], ord[i], born[i], game_t);
+            }
             was[i] = now;
         }
         if (level >= 2 && r.t2 < 0) r.t2 = game_t;
@@ -688,6 +694,7 @@ static Run play(int attack) {
     }
     if (state == RESULT) kill_by[last_src]++;
     else trace_write();   /* cortada a los 30 min: game_over no la grabó */
+    if (list) for (int i = 0; i < MAXE; i++) if (was[i]) printf("JEFE %d %d %.0f %.0f 0\n", kind_of[i], ord[i], born[i], game_t);
     run_jump_dmg = dmg_run > 0 ? dmg_jump / dmg_run : 0;
     run_jump_death = state == RESULT && jump_now;
     r.tcap = ceil_t;   /* el techo real: todo al máximo (deal_cards lo marca) */
@@ -812,7 +819,8 @@ int main(int argc, char **argv) {
     read_params("SIM_ESTRATEGIA", ST_KEYS);
     {   /* SIM_CURVA = «hp_a=…,hp_b=…»: las curvas de dificultad de swarm.c (vida, daño, velocidad) */
         static const Param CURVE_KEYS[] = { { "hp_a", &HP_A }, { "hp_b", &HP_B }, { "dmg_a", &DMG_A }, { "dmg_b", &DMG_B },
-                                            { "spd_k", &SPD_K }, { "xp_step", &XP_STEP }, { "xp_cap", &XP_CAP }, { NULL, NULL } };
+                                            { "spd_k", &SPD_K }, { "xp_step", &XP_STEP }, { "xp_cap", &XP_CAP },
+                                            { "boss_a", &BOSS_A }, { "boss_b", &BOSS_B }, { NULL, NULL } };
         read_params("SIM_CURVA", CURVE_KEYS);
     }
     {   /* SIM_SALTADOR_VIDA (vida relativa del saltador, p.ej. 0.70) y SIM_PASIVAS (ver pick_card) */

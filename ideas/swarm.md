@@ -1319,8 +1319,8 @@ búsquedas usaron tus tarjetas fijas, y el estudio sugiere una sola build domina
 | T3 | Tarjetas ajustables desde el simulador sin recompilar (sus números como perillas) | hecho (ver «T3» abajo) |
 | T4 | Ajustar hasta pasar los criterios del punto 6, con la búsqueda de builds (preferencias de tarjetas como parámetros de `buscar_estrategia.py`) | hecho: v9 (ver «T4» abajo), más reponer con 8 s y la curva nueva |
 | T5 | Recalibrar la curva de experiencia (techo a los ~9 min) | hecho: vida ×2,0, tope 60 (ver «T5» abajo) |
-| T6 | Llevarlo al juego y que lo juegues (lo que ningún bot reemplaza: si se siente bien) | en el juego (ver «T6» abajo); falta que lo juegues |
-| T7 | Rehacer los bots con las tarjetas nuevas: volver a buscar el techo y el «tú» (sus pesos se ajustaron con las tarjetas de hoy; el «tú» con tus trazas nuevas) y repetir las pruebas del paso 5 | en curso: techo hecho (13:20); falta el «tú» (con tus partidas) y el paso 5 |
+| T6 | Llevarlo al juego y que lo juegues (lo que ningún bot reemplaza: si se siente bien) | hecho: en el juego y jugado (3 partidas que cuentan: 8:04, 6:37, 9:10; «en general bien») |
+| T7 | Rehacer los bots con las tarjetas nuevas: volver a buscar el techo y el «tú» (sus pesos se ajustaron con las tarjetas de hoy; el «tú» con tus trazas nuevas) y repetir las pruebas del paso 5 | en curso: techo hecho (13:20); **sigue: el «tú»** con tus 3 partidas (antes que la opción A de 6b, que se calibra con él); el paso 5 al final |
 
 #### T1: fichas de las tarjetas (propuesta del 2026-12-03, falta que decidas)
 Los números son de partida: los fija T4 con el simulador. Lo que se decide aquí es qué
@@ -1713,7 +1713,7 @@ Para T6: v9, `SIM_REAPARECER=8` y `SIM_CURVA=hp_a=0.414,hp_b=0.0164,xp_cap=60`.
   Envergadura y Area / Reach / Size / Spread («Envergadura» no cabe en la tarjeta).
   **Decidido: «Alcance» / «Area»** (los textos que ya tenía; el ícono de flechas hacia
   afuera ayuda a leerlo como agrandar).
-- Falta: que lo juegues.
+- Jugado (2026-12-04): «lo sentí bien en general»; tus partidas, en «T7».
 
 #### T7: los bots con las tarjetas nuevas (2026-12-04, en curso)
 - **Techo:** dos búsquedas de movimiento (`buscar_estrategia.py`, 40 generaciones, ~15
@@ -1759,6 +1759,71 @@ Para T6: v9, `SIM_REAPARECER=8` y `SIM_CURVA=hp_a=0.414,hp_b=0.0164,xp_cap=60`.
   el saltador es, de hecho, el que acompaña el cierre. Va para 6b: ¿está bien que el
   cierre llegue casi siempre con él? (Las trazas viejas no sirven para comparar: dos de
   las partidas completas no registran ningún salto.)
+- **Por orden de salida** (`SALTO` por saltador con `SIM_LISTA`; 336 partidas):
+
+  | | 1.º saltador | 2.º saltador | 3.º |
+  |---|---|---|---|
+  | techo | sale 4:29; lo mata el 93 % (en 70 s) | sale 8:55; lo mata el 23 %; si no, muere 4:26 después | sale 12:39; nunca |
+  | «tú» | sale 5:10; lo mata el 80 % (85 s) | sale 8:37; lo mata el **1 %**; muere 2:10 después | sale 11:57; nunca |
+  | típico | sale 4:25; lo mata el 45 % (46 s) | sale 8:03; nunca; muere 56 s después | — |
+  | tus 3 partidas | sale 3:39–3:54; lo mataste en 20–27 s | sale 6:24–8:12; nunca; moriste 5, 13 y 58 s después | — |
+
+  **El primero se pasa; desde el segundo, nadie lo mata**: su vida sigue la curva de los
+  enemigos (en el min 8, ~9 veces la del min 4) y se queda hasta que mueres. Por eso
+  está en casi todas las muertes. Con él en juego el «tú» aguanta ~2 min y tú 5–58 s:
+  ahí está la diferencia con el bot (esquivarlo y la masa a la vez; el «tú» se calibró
+  con trazas de la versión vieja).
+- **Con el embestidor pasa lo mismo** (`JEFE tipo orden …`): al 2.º embestidor el «tú»
+  lo mata el 7 % (el 1.º, 92 %), el techo el 40 %, el típico nunca. **Desde el segundo
+  jefe, de cualquier tipo, casi nadie lo mata**: es la vida de los jefes, que sigue la
+  curva. Lo que hace al saltador el que mata es que cuesta más esquivarlo, y ahí sigue
+  sin cumplirse lo que se buscaba («con una build normal se parece al embestidor»):
+  1.º saltador muerto 80 % («tú») y 45 % (típico) contra 92 % y 81 % del embestidor.
+  Dos cosas para 6b: (1) si los jefes de después del min ~8 deben poder matarse (vida
+  de jefe con su propia curva, más lenta); (2) acercar el saltador al embestidor.
+- **Decidido probar (1), opción A** (2026-12-04: que los jefes se puedan matar). Nueva
+  perilla: los jefes con su propia curva de vida (`BOSS_A`, `BOSS_B` en `swarm.c`;
+  `SIM_CURVA` `boss_a`, `boss_b`; por defecto, la de los demás: el juego no cambia).
+  Jefes con k × la curva de hoy (336 partidas por fila; «2.º muerto» = el «tú»):
+
+  | Jefes | Enemigos | «Tú» | Build completa («tú») | 2.º embestidor | 2.º saltador | Saltador al morir |
+  |---|---|---|---|---|---|---|
+  | k = 1 (hoy) | vida ×2,0 | 10:43 | 52 % a los 9:42 | 7 % | 1 % | 95 % |
+  | k = 0,5 | vida ×2,0 | 12:17 | 74 % a los 9:31 | 71 % en 87 s | 49 % en 108 s | 83 % |
+  | k = 0,5 | vida ×2,5 | 10:41 | **3 %** | 57 % | 44 % | 69 % |
+  | **k = 0,5** | **vida ×2,0, daño ×1,62** | **10:40** | **62 % a los 9:20** | **61 % en 77 s** | **37 % en 100 s** | **71 %** |
+  | k = 0,6 | vida ×2,0, daño ×1,46 | 10:40 | 57 % a los 9:27 | 48 % en 90 s | 28 % en 123 s | 75 % |
+
+  - Con jefes más débiles las partidas se alargan; devolverlas a ~10:45 subiendo la
+    vida de los enemigos **rompe la build** (se mata menos, llega menos experiencia: 3 %
+    la completa; bajar el tope de experiencia lo arregla a saltos: tope 42, 21 %; tope
+    35, 90 % y el «tú» en 12:16). **Subiendo su daño no**: la build sigue llegando.
+  - Con k = 0,5 y daño ×1,62: techo 14:01 (hoy 13:54; mata al 2.º saltador el 81 %),
+    típico 6:58 (hoy 7:22; el 15 %). Al «tú» le gana al 2.º jefe en 1–2 min; el cierre
+    queda más de la masa (saltador al morir 71 %, hoy 95 %).
+  - Sigue (2): el 2.º saltador muere bastante menos que el 2.º embestidor (37 % contra
+    61 %).
+  - Ojo: es lo contrario de lo decidido en T4 («bajar el poder de las tarjetas» en vez
+    de inflar a los enemigos); aquí sube solo el daño, y hay que repetir los criterios.
+- **Criterios con la opción A:**
+  - Daño ×1,62 parejo (`dmg_a`, `dmg_b` × 1,62): el «tú» pasa; el típico no, en «cada
+    pasiva primero»: velocidad 82 %, armadura 84 % (armadura primero = las mismas cuatro
+    del plan en otro orden: con más daño desde el inicio, la vida temprana pesa demasiado).
+  - **Daño solo al final** (`dmg_b` 0,001 → 0,00536; `dmg_a` como hoy): el principio
+    queda como antes. «Tú» 10:43, techo 13:42, típico 7:32 (hoy 7:22); 2.º embestidor
+    58 % en 78 s, 2.º saltador 37 % en 100 s (el «tú»); saltador al morir 66 %. El «tú»
+    pasa los cuatro; el típico (su plan: vida, daño, cadencia, armadura) pasa tres:
+
+    | | «Tú» | Típico | Típico en T5 |
+    |---|---|---|---|
+    | con el plan | 10:10 (10:39) | 8:16 (8:35) | 7:44 (8:08) |
+    | inicios | 91 % | 84 % | 90 % |
+    | al azar | 66 % | 63 % | 68 % |
+    | pasivas primero | área 89 % (la peor) | **velocidad 81 %** (armadura 87 %) | velocidad 90 % |
+    | peor «sin» | vida 86 % | disparo 82 % | disparo 82 % |
+
+  - Falta decidir la velocidad para quien esquiva poco: con la opción A, tomarla primero
+    le cuesta 19 % (con el «tú», 98 %: es la carta del que esquiva).
 
 **Resuelto en T4:** quedan las 10 (4 ataques; daño, cadencia, área, velocidad, vida y
 armadura). Área se ganó su lugar con órbita y aura (build del tanque), la armadura con
@@ -1770,7 +1835,7 @@ se lo ganan (criterios del punto 6), quitarlos. El costo de quitar: sin imán ni
 quedan 5 pasivas para 4 cupos y cada partida deja fuera solo una (elegir pesa menos).
 También se puede probar agregar.
 
-### Dónde estamos en el plan (2026-12-03)
+### Dónde estamos en el plan (2026-12-04)
 | # | Paso | Estado |
 |---|---|---|
 | 1 | Bots con todo como parámetro | hecho (más el bot 4, que aguanta la reacción humana) |
@@ -1779,14 +1844,24 @@ También se puede probar agregar.
 | 4 | Techo humano | hecho: 13:35 con 200 ms (150 ms igual, 250 ms 9:22); reflejos perfectos 17:33 |
 | 5 | Repetir las pruebas de jefes y de la partida con los tres | hecho (ver «Paso 5»), más el «Estudio de las tarjetas» |
 | 6a | Cierre de las ~12 min | **decidido: se queda** (funciona con los tres jugadores) |
-| 6b | Saltador | por decidir: vida ×0,70 ayuda poco (+9 a +56 s); lo difícil es esquivarlo (aviso más largo, círculo más chico…). Se decide junto con las tarjetas (la vida y la velocidad cambian cuánto pega) |
-| 6c | Tarjetas (y experiencia) | **rehacerlas**: ver «Rehacer las tarjetas», pasos T1–T7 |
+| 6b | Saltador (y los jefes) | en curso. Medido (T7): desde el 2.º jefe, de cualquier tipo, casi nadie lo mata (su vida sigue la curva) y el saltador está en ~95 % de las muertes. **Decidido: opción A, que los jefes se puedan matar**: probada en el simulador (jefes con la mitad de la curva, daño de los enemigos solo al final, `dmg_b` 0,00536); el «tú» pasa los criterios, el típico falla en velocidad primero (81 %). Falta: recalibrarla con el «tú» nuevo, intentar ajustar la velocidad (si no, se acepta como situacional), acercar el saltador al embestidor y llevarla al juego |
+| 6c | Tarjetas (y experiencia) | **rehacerlas**: ver «Rehacer las tarjetas»; T1–T6 hechos, T7 en curso |
 | 7 | Vórtice | falta (probado con los mismos bots, después de 6) |
 
 **Para no olvidar** (además de las tablas):
 - El widget no cambió de comportamiento del 2026-12-02 al 2026-12-04: todo lo de los
   pasos 1–5 y T1–T5 es del simulador. En T6 (2026-12-04) el juego pasó a las tarjetas
-  nuevas, la curva de T5 y la reposición con 8 s.
+  nuevas, la curva de T5 y la reposición con 8 s. La opción A de 6b todavía es solo del
+  simulador (`BOSS_A`, `BOSS_B` existen en `swarm.c` pero valen lo de siempre).
+- **Orden de lo que sigue** (2026-12-04): 1) recalibrar el «tú» con tus 3 partidas
+  nuevas; 2) recalibrar la opción A con él (daño final y criterios); 3) intentar ajustar
+  la velocidad para quien esquiva poco (si no, situacional); 4) acercar el saltador al
+  embestidor; 5) llevar la opción A al juego y jugarla (si cambia algo, rehacer el
+  techo); 6) repetir las pruebas del paso 5; 7) vórtice; al final, limpieza.
+- Tus partidas: abrir swarm desde una ventana propia de PowerShell con `SWARM_TRACE` y
+  `SWARM_LOG` (`swarm_trazas_t6.txt`, `swarm_partidas_t6.txt`); si lo abre Claude, se
+  cierra con él. La primera partida de `swarm_trazas_t6.txt` (5:10) no cuenta, y en el
+  registro hay una cortada (6:26) sin línea final.
 - Herramientas nuevas: `buscar_estrategia.py` (techo y «tú»), `niveles.py`,
   `pruebas_bots.py`, `estudio_tarjetas.py`, `ver_bot.ps1`. Los bots (techo, «tú»,
   típico, perfecto) están definidos en `pruebas_bots.py`.

@@ -328,6 +328,14 @@ static int xp_need(void) { int n = 5 + (int)(XP_STEP * (level - 1)), c = (int)XP
 /* no son const solo para que el simulador las cambie (SIM_CURVA) */
 static float HP_A = 0.414f, HP_B = 0.0164f;
 static float hp_curve(float m) { float t = m > 2 ? m - 2 : 0; return expf(HP_A * t + HP_B * t * t); }
+/* los jefes, con su propia curva (BOSS_A, BOSS_B; negativo = la de los demás). Solo el
+ * simulador la cambia por ahora (SIM_CURVA boss_a, boss_b; 6b de ideas/swarm.md) */
+static float BOSS_A = -1, BOSS_B = -1;
+static float boss_curve(float m) {
+    if (BOSS_A < 0) return hp_curve(m);
+    float t = m > 2 ? m - 2 : 0;
+    return expf(BOSS_A * t + BOSS_B * t * t);
+}
 /* velocidad: +SPD_K por minuto desde el min 4, pareja y sin tope */
 static float SPD_K = 0.045f;
 static float en_speed(int type, float m) { return EN_SPD[type] * (1 + SPD_K * (m > 4 ? m - 4 : 0)); }
@@ -374,7 +382,7 @@ static void spawn(int type, int on_screen) {
         e->hp = EN_HP[type] * hp_curve(game_t / 60);
         if (type == EN_BOSS) {
             e->kind = next_kind();
-            e->hp *= BK_HP[e->kind];
+            e->hp = EN_HP[type] * boss_curve(game_t / 60) * BK_HP[e->kind];
             static const char *const KN[BK_COUNT] = { "embestida", "salto" };   /* registro (prototipo) */
             char b[64];
             log_line(b, wsprintfA(b, "  jefe=%s segundo=%d\r\n", KN[e->kind], (int)game_t));
