@@ -1961,7 +1961,22 @@ Para T6: v9, `SIM_REAPARECER=8` y `SIM_CURVA=hp_a=0.414,hp_b=0.0164,xp_cap=60`.
     típico pasa todo salvo armadura primero, en el borde (84 %; sin el cambio del
     saltador, 85 %).
   - **La opción A queda:** jefes con la mitad de la curva (`boss_a` 0,207, `boss_b`
-    0,0082), saltador 0,5, `dmg_b` 0,00768 (`dmg_a` como hoy).
+    0,0082), saltador 0,5, `dmg_b` 0,00768 (`dmg_a` como hoy). Pasada a `swarm.c`
+    (2026-12-04); el daño de los enemigos queda en ~×1,4 en el min 4, ~×3,6 en el 10 y
+    ~×12 en el 15 (antes ×1,24, ×1,8 y ×2,7).
+  - **Tus 2 primeras partidas con la opción A** (2026-12-04; `swarm_trazas_a.txt`,
+    `swarm_partidas_a.txt`):
+    - 6:20 (disparo, órbita, onda; vida 5): mataste al embestidor (sale 3:56) en 30 s;
+      moriste 17 s después de que saliera el saltador (6:03), con un golpe suyo y el
+      resto de enemigos comunes.
+    - 8:57, build completa a los 8:38 (disparo, órbita, onda; cadencia, área, vida,
+      armadura): **mataste a los tres jefes**: saltador (4:25) en 7 s, embestidor (5:57)
+      en 15 s y el 2.º saltador (7:32) en 14 s. Moriste sin jefe en juego, por los comunes
+      (4 golpes en los últimos 11 s).
+    - Duración: mediana 7:38 (el «tú» con la opción A, 7:16; tus partidas de T6, 8:04).
+      Los jefes te duran menos que al «tú» (7–30 s contra 18–27 s el 1.º): la órbita a 5
+      les pega mucho.
+
 
 **Resuelto en T4:** quedan las 10 (4 ataques; daño, cadencia, área, velocidad, vida y
 armadura). Área se ganó su lugar con órbita y aura (build del tanque), la armadura con
@@ -1982,15 +1997,15 @@ También se puede probar agregar.
 | 4 | Techo humano | hecho: 13:35 con 200 ms (150 ms igual, 250 ms 9:22); reflejos perfectos 17:33 |
 | 5 | Repetir las pruebas de jefes y de la partida con los tres | hecho (ver «Paso 5»), más el «Estudio de las tarjetas» |
 | 6a | Cierre de las ~12 min | **decidido: se queda** (funciona con los tres jugadores) |
-| 6b | Saltador (y los jefes) | en curso. Medido (T7): desde el 2.º jefe, de cualquier tipo, casi nadie lo mata (su vida sigue la curva) y el saltador está en ~95 % de las muertes. **Decidido: opción A, que los jefes se puedan matar**: probada en el simulador (jefes con la mitad de la curva, daño de los enemigos solo al final, `dmg_b` 0,00536); el «tú» pasa los criterios, el típico falla en velocidad primero (81 %). Recalibrada con el «tú» nuevo (2026-12-04: `dmg_b` 0,00589; el «tú» sigue en 7:19; meta de ~8 min decidida). La velocidad queda situacional (decidido 2026-12-04: ningún número la arregla; vale ~5 min al techo y 15–20 s a los demás). Saltador con la mitad de vida (0,5) y `dmg_b` 0,00768: el techo mata al 2.º saltador como al 2.º embestidor, el «tú» casi. Falta: llevarla al juego |
+| 6b | Saltador (y los jefes) | en curso. Medido (T7): desde el 2.º jefe, de cualquier tipo, casi nadie lo mata (su vida sigue la curva) y el saltador está en ~95 % de las muertes. **Decidido: opción A, que los jefes se puedan matar**: probada en el simulador (jefes con la mitad de la curva, daño de los enemigos solo al final, `dmg_b` 0,00536); el «tú» pasa los criterios, el típico falla en velocidad primero (81 %). Recalibrada con el «tú» nuevo (2026-12-04: `dmg_b` 0,00589; el «tú» sigue en 7:19; meta de ~8 min decidida). La velocidad queda situacional (decidido 2026-12-04: ningún número la arregla; vale ~5 min al techo y 15–20 s a los demás). Saltador con la mitad de vida (0,5) y `dmg_b` 0,00768: el techo mata al 2.º saltador como al 2.º embestidor, el «tú» casi. **En el juego desde el 2026-12-04** (`BOSS_A` 0,207, `BOSS_B` 0,0082, `BK_HP` del saltador 0,5, `DMG_B` 0,00768; el simulador sin perillas da partidas idénticas byte a byte, 3 semillas). Falta: que la juegues |
 | 6c | Tarjetas (y experiencia) | **rehacerlas**: ver «Rehacer las tarjetas»; T1–T6 hechos, T7 en curso |
 | 7 | Vórtice | falta (probado con los mismos bots, después de 6) |
 
 **Para no olvidar** (además de las tablas):
 - El widget no cambió de comportamiento del 2026-12-02 al 2026-12-04: todo lo de los
   pasos 1–5 y T1–T5 es del simulador. En T6 (2026-12-04) el juego pasó a las tarjetas
-  nuevas, la curva de T5 y la reposición con 8 s. La opción A de 6b todavía es solo del
-  simulador (`BOSS_A`, `BOSS_B` existen en `swarm.c` pero valen lo de siempre).
+  nuevas, la curva de T5 y la reposición con 8 s. La opción A de 6b pasó al juego el mismo día
+  (jefes con la mitad de la curva, saltador 0,5, `DMG_B` 0,00768).
 - **Orden de lo que sigue** (2026-12-04): 1) recalibrar el «tú» con tus 3 partidas
   nuevas (hecho: 7:15); 2) recalibrar la opción A con él (hecho: `dmg_b` 0,00589); 3) la velocidad
   (hecho: queda situacional); 4) acercar el saltador al

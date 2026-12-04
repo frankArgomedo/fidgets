@@ -12,7 +12,7 @@
  *                    [esquivar la embestida: 1 sí (por defecto), 0 no]
  * Variables: SIM_HUMANO y SIM_ESTRATEGIA («clave=valor,…», ver HU y ST abajo),
  * SWARM_BOSS, SWARM_BUILD, SWARM_TRACE, SIM_JUMP_DELAY (de antes; = SIM_HUMANO jump),
- * SIM_SALTADOR_VIDA (vida relativa del saltador; en el juego 0.85), SIM_PASIVAS (las 4
+ * SIM_SALTADOR_VIDA (vida relativa del saltador; en el juego 0.5), SIM_PASIVAS (las 4
  * pasivas que prefiere el bot, «speed,health,rate,dmg»), SIM_ATAQUES (los ataques que
  * junta), SIM_TODAS (elige entre todas las mejoras, no entre las 3 que salen) y
  * SIM_LISTA (una línea «FIN duración techo ataque» por partida), SIM_CONGELAR (no toma

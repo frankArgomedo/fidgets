@@ -215,9 +215,10 @@ static float ch_speed(float m) { return CH_SPD * (1 + 0.045f * (m > 4 ? m - 4 : 
 /* tipos de jefe (ideas/swarm.md): todos son EN_BOSS (tamaño, daño, resistencias, gema
  * grande); cambia lo que hacen. Salen de una bolsa (next_kind). */
 enum { BK_CHARGE, BK_JUMP, BK_COUNT };
-/* vida relativa: el saltador pasa tiempo en el aire. No es const solo para que el
- * simulador la cambie (SIM_SALTADOR_VIDA) */
-static float BK_HP[BK_COUNT] = { 1.0f, 0.85f };
+/* vida relativa: pelear con el saltador es más peligroso por segundo (sus saltos te
+ * llevan contra la masa), así que dura menos (6b de ideas/swarm.md). No es const solo
+ * para que el simulador la cambie (SIM_SALTADOR_VIDA) */
+static float BK_HP[BK_COUNT] = { 1.0f, 0.5f };
 /* saltador: camina; cada JP_WALK_T s (si se ve) se aplasta JP_SQUASH_T s y salta: marca un
  * círculo de JP_R px donde vas a estar en JP_LEAD s si sigues igual (quieto: donde estás),
  * vuela JP_AIR_T s (no toca ni recibe daño) y cae en el
@@ -328,9 +329,9 @@ static int xp_need(void) { int n = 5 + (int)(XP_STEP * (level - 1)), c = (int)XP
 /* no son const solo para que el simulador las cambie (SIM_CURVA) */
 static float HP_A = 0.414f, HP_B = 0.0164f;
 static float hp_curve(float m) { float t = m > 2 ? m - 2 : 0; return expf(HP_A * t + HP_B * t * t); }
-/* los jefes, con su propia curva (BOSS_A, BOSS_B; negativo = la de los demás). Solo el
- * simulador la cambia por ahora (SIM_CURVA boss_a, boss_b; 6b de ideas/swarm.md) */
-static float BOSS_A = -1, BOSS_B = -1;
+/* los jefes, con su propia curva: la mitad de la de los demás, para que se puedan matar
+ * también los que salen tarde (6b de ideas/swarm.md; negativo = la de los demás) */
+static float BOSS_A = 0.207f, BOSS_B = 0.0082f;
 static float boss_curve(float m) {
     if (BOSS_A < 0) return hp_curve(m);
     float t = m > 2 ? m - 2 : 0;
@@ -353,8 +354,9 @@ static float ghost_t[128];
 static int ghost_n;
 static float tail_acc;
 /* daño: ln(x) = DMG_A·m + DMG_B·m², sin tope (con tope, la regeneración aguantaba los
- * roces de quien arrastra al grupo): ~x1,24 en el min 4, ~x1,8 en el 10, ~x2,7 en el 15 */
-static float DMG_A = 0.05f, DMG_B = 0.001f;
+ * roces de quien arrastra al grupo): ~x1,4 en el min 4, ~x3,6 en el 10, ~x12 en el 15.
+ * El término cuadrático compensa que los jefes se maten (6b de ideas/swarm.md) */
+static float DMG_A = 0.05f, DMG_B = 0.00768f;
 static float dmg_curve(float m) { return expf(DMG_A * m + DMG_B * m * m); }
 
 static int next_kind(void) {
